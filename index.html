@@ -378,7 +378,7 @@ const X={
  rmFoto:id=>{const i=stage.findIndex(s=>s.id===id);if(i<0)return;URL.revokeObjectURL(stage[i].url);stage.splice(i,1);const r=document.querySelector(`[data-row="${id}"]`);if(r)r.remove()},
  go:t=>{const f=()=>{if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
  abrir:id=>{view.id=id||null;view.h=null;view.ex={};renderMain(true);scrollTo(0,0)},
- sair:async()=>{if(sb)await sb.auth.signOut({scope:'local'});P={user:null,mec:false,admin:false,username:null};online=false;lerr='';view={tab:'vei',id:null,q:''};S=seed()},
+ sair:async()=>{try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){}P={user:null,mec:false,admin:false,username:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app()},
  novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaRev:id=>gate(()=>formRev(id)),novaOS:id=>formOS(id),
  resolver:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);formRev(o.veiculo_id,o)}),
  excluir:id=>gate(()=>{const v=S.veiculos.find(x=>x.id===id),n=S.revisoes.filter(r=>r.veiculo_id===id).length;
@@ -455,7 +455,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;const b=$('#i
 addEventListener('appinstalled',()=>{ip=null;const b=$('#ins');if(b)b.hidden=true;toast('App instalado')});
 D.addEventListener('close',clearStage);
 /* categoria: detecta no texto enquanto digita, e refaz a pergunta de retorno quando algo muda */
-document.addEventListener('input',e=>{const t=e.target,f=t.form;if(t.matches('[data-vehicle-search]')){const q=norm(t.value),s=f?.querySelector('select[name=\"vid\"]');if(s)Array.from(s.options).forEach(o=>{o.hidden=!!q&&o.value!==s.value&&!norm(o.textContent).includes(q)});return}if(!f||t.name!=='desc'||!/^(os|rev)$/.test(f.dataset.f||''))return;
+document.addEventListener('input',e=>{const t=e.target,f=t.form;if(!f||t.name!=='desc'||!/^(os|rev)$/.test(f.dataset.f||''))return;
  const c=scan(t.value).c,d=$('#dica');if(d)d.innerHTML=c.length?'Detectado no texto: '+c.map(x=>tag(x)).join(' '):'';
  if(!f.dataset.man&&c.length&&f.cat.value!==c[0]){const r=f.querySelector(`input[name=cat][value="${c[0]}"]`);if(r){r.checked=true;rbox(f)}}});
 document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km'].includes(t.name))rbox(f)});
@@ -481,7 +481,6 @@ function formRev(vid,o){const v=S.veiculos.find(x=>x.id===vid);
  <label>Mecânico responsável<select name="resp">${S.mecanicos.map(m=>`<option ${m.id===S.me?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
  <div class="sg" id="sg"></div><p class="err" id="ferr"></p><div class="ac">${FOTOBTN}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar revisão</button></div></form>`);const f=$('#dlg form');if(o){f.dataset.man=1;if(o.retorno_resp)f.dataset.rr=o.retorno_resp}rbox(f)}
 function formOS(vid){modal(`<form data-f="os"><input type="hidden" name="from" value="${vid||''}"><h3>Abrir OS</h3>
- <label>Buscar veículo<input type="search" data-vehicle-search placeholder="Placa, marca, modelo ou setor…" autocomplete="off" aria-label="Pesquisar veículo"></label>
  <label>Veículo<select name="vid" required>${[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join('')}</select></label>
  <label>O que está acontecendo<textarea name="desc" rows="3" required placeholder="Descreva o problema ou o serviço pedido"></textarea></label>
  ${catChips(null)}<div id="rb"></div>
@@ -521,7 +520,7 @@ function veiRows(anim){
  return L.map(({v,i},n)=>`<button class="row ${i.st}" data-a="abrir" data-p="${v.id}" ${anim===false?'':`style="animation:rise .5s both;animation-delay:${n*50}ms"`}>${plate(v.placa)}<span class="rt"><b>${esc(v.marca)} ${esc(v.modelo)}</b><span>${esc(v.ano)}, ${esc(v.cor)}, ${fk(i.km)}</span><span>${i.u?'Última revisão em '+fd(i.u.data):'Nenhuma revisão registrada'}</span></span><span class="bg"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(osAb(v.id))}${vBadge(v.id,E)}</span></button>`).join('')}
 function veiLista(){
  const venc=S.veiculos.filter(v=>info(v).st==='venc').length;
- return`<div class="bar"><input id="q" type="search" placeholder="Buscar por placa, chassi, modelo, cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"><button class="btn pri" data-a="novoVei">Novo veículo</button></div>
+ return`<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, chassi, marca, modelo ou cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"><button class="btn pri" data-a="novoVei">Novo veículo</button></div>
  <p class="mu" style="margin:0 0 12px;--i:1">${S.veiculos.length} veículos, ${venc} com revisão vencida, ${S.veiculos.filter(v=>osAb(v.id).length).length} com OS aberta</p><div id="lista">${veiRows(true)}</div>`}
 /* histórico: resumo, filtros, páginas de 10 e itens recolhidos (as fotos só entram quando o item abre) */
 function hfil(i){const h=HH(),q=norm(h.q);
@@ -577,7 +576,10 @@ app();
 })();
 splash();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-addEventListener('online',()=>{if(P.user)sync()});addEventListener('offline',()=>{online=false;paint()});setInterval(()=>{if(P.user&&!D.open)sync()},30000);
+let resumeCheck=false,lastResume=0;
+async function onResume(){if(document.visibilityState==='hidden'||!P.user||resumeCheck)return;const now=Date.now();if(now-lastResume<2500)return;lastResume=now;resumeCheck=true;try{const {data,error}=await sb.auth.getSession();const ses=data&&data.session;if(error||!ses||ses.user.id!==P.user){if(!ses){P={user:null,mec:false,admin:false,username:null};online=false;nosess=true;lerr='Sua sessão expirou. Entre novamente para continuar.';S=seed();app()}return}await sync()}catch(e){}finally{resumeCheck=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')onResume()});addEventListener('pageshow',onResume);addEventListener('focus',onResume);
+addEventListener('online',()=>{if(P.user)onResume()});addEventListener('offline',()=>{online=false;paint()});setInterval(()=>{if(P.user&&!D.open&&document.visibilityState==='visible')sync()},30000);
 </script>
 </body>
 </html>
