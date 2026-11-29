@@ -168,6 +168,7 @@ const fm=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),flat=s=>norm(s).replace(/[^a-z0-9]/g,'');
 let S,P={user:null,mec:false},view={tab:'vei',id:null,q:''},online=false,busy=false,pend=null,sb=null,lerr='',stage=[],prep=0,gen=0,pendUrls={},nosess=false;
 try{if(window.supabase&&SUPABASE_URL)sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){}
+if(sb)sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'&&P.user){P={user:null,mec:false,admin:false,username:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app()}});
 
 /* ---------- dados locais (cache) e fila de sincronização ---------- */
 function seed(){
@@ -378,7 +379,7 @@ const X={
  rmFoto:id=>{const i=stage.findIndex(s=>s.id===id);if(i<0)return;URL.revokeObjectURL(stage[i].url);stage.splice(i,1);const r=document.querySelector(`[data-row="${id}"]`);if(r)r.remove()},
  go:t=>{const f=()=>{if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
  abrir:id=>{view.id=id||null;view.h=null;view.ex={};renderMain(true);scrollTo(0,0)},
- sair:async()=>{try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){}P={user:null,mec:false,admin:false,username:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app()},
+ sair:async()=>{P={user:null,mec:false,admin:false,username:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app();try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){toast('A tela foi encerrada, mas não foi possível confirmar a saída no servidor. Verifique a conexão.')}},
  novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaRev:id=>gate(()=>formRev(id)),novaOS:id=>formOS(id),
  resolver:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);formRev(o.veiculo_id,o)}),
  excluir:id=>gate(()=>{const v=S.veiculos.find(x=>x.id===id),n=S.revisoes.filter(r=>r.veiculo_id===id).length;
