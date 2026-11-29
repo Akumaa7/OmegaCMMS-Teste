@@ -1,5 +1,5 @@
 /* Omega Service: guarda o app no aparelho para abrir sem internet. O Supabase (dados, login e fotos) nunca passa por aqui. */
-const C='omega-v1',SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
+const C='omega-v2',SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
