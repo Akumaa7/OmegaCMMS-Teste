@@ -139,7 +139,11 @@ fieldset{border:0;margin:0 0 6px;padding:0;min-width:0}legend{font-weight:600;fo
 .br{display:flex;align-items:center;gap:10px;margin:8px 0}.br>span:first-child{flex:none;width:118px}.bt{flex:1;height:10px;border-radius:6px;background:var(--bg);overflow:hidden}.bt i{display:block;height:100%;border-radius:6px}.br b{width:24px;text-align:right}
 .na,.na li{animation:none!important}
 .ft.fail img{display:none}.ft.fail::before{content:"Foto não carregou";display:grid;place-items:center;aspect-ratio:1;border-radius:10px;border:1px dashed var(--er);background:var(--erb);color:var(--er);font-size:12px;text-align:center;padding:4px}
-@media (max-width:600px){header{flex-wrap:wrap}header .lg{flex:1 1 100%}.hb{margin-left:auto}}
+nav{display:flex;flex-wrap:wrap;justify-content:center}
+nav button{flex:1 1 110px;max-width:180px;min-width:0}
+.bar:has(h2){align-items:flex-start;flex-wrap:wrap}
+.bar:has(h2)>div{flex:1;min-width:190px}
+@media (max-width:600px){header{flex-wrap:wrap}header .lg{flex:1 1 100%}.hb{margin-left:auto}nav{padding:0 12px;gap:6px}nav button{flex:1 1 calc(33.333% - 6px);max-width:none;padding:9px 4px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.draw path{stroke-dashoffset:0!important;fill-opacity:1!important}}
 </style>
 </head>
@@ -451,7 +455,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;const b=$('#i
 addEventListener('appinstalled',()=>{ip=null;const b=$('#ins');if(b)b.hidden=true;toast('App instalado')});
 D.addEventListener('close',clearStage);
 /* categoria: detecta no texto enquanto digita, e refaz a pergunta de retorno quando algo muda */
-document.addEventListener('input',e=>{const t=e.target,f=t.form;if(!f||t.name!=='desc'||!/^(os|rev)$/.test(f.dataset.f||''))return;
+document.addEventListener('input',e=>{const t=e.target,f=t.form;if(t.matches('[data-vehicle-search]')){const q=norm(t.value),s=f?.querySelector('select[name=\"vid\"]');if(s)Array.from(s.options).forEach(o=>{o.hidden=!!q&&o.value!==s.value&&!norm(o.textContent).includes(q)});return}if(!f||t.name!=='desc'||!/^(os|rev)$/.test(f.dataset.f||''))return;
  const c=scan(t.value).c,d=$('#dica');if(d)d.innerHTML=c.length?'Detectado no texto: '+c.map(x=>tag(x)).join(' '):'';
  if(!f.dataset.man&&c.length&&f.cat.value!==c[0]){const r=f.querySelector(`input[name=cat][value="${c[0]}"]`);if(r){r.checked=true;rbox(f)}}});
 document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km'].includes(t.name))rbox(f)});
@@ -477,7 +481,8 @@ function formRev(vid,o){const v=S.veiculos.find(x=>x.id===vid);
  <label>Mecânico responsável<select name="resp">${S.mecanicos.map(m=>`<option ${m.id===S.me?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
  <div class="sg" id="sg"></div><p class="err" id="ferr"></p><div class="ac">${FOTOBTN}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar revisão</button></div></form>`);const f=$('#dlg form');if(o){f.dataset.man=1;if(o.retorno_resp)f.dataset.rr=o.retorno_resp}rbox(f)}
 function formOS(vid){modal(`<form data-f="os"><input type="hidden" name="from" value="${vid||''}"><h3>Abrir OS</h3>
- <label>Veículo<select name="vid" required>${[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}</option>`).join('')}</select></label>
+ <label>Buscar veículo<input type="search" data-vehicle-search placeholder="Placa, marca, modelo ou setor…" autocomplete="off" aria-label="Pesquisar veículo"></label>
+ <label>Veículo<select name="vid" required>${[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join('')}</select></label>
  <label>O que está acontecendo<textarea name="desc" rows="3" required placeholder="Descreva o problema ou o serviço pedido"></textarea></label>
  ${catChips(null)}<div id="rb"></div>
  <div class="g2"><label>Prioridade<select name="prio"><option value="normal">Normal</option><option value="urgente">Urgente</option></select></label><label>Solicitante<input name="sol" required></label></div>
