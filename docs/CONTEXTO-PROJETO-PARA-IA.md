@@ -1,3 +1,5 @@
+> **ATUALIZAÇÃO IMPORTANTE (29/11/2026):** este documento contém status históricos anteriores à implantação real. Antes de seguir qualquer orientação sobre implantação da Edge Function ou migração SQL, leia `docs/STATUS-REAL-2026-11-29.md`, que registra o estado confirmado do Supabase. Não execute novamente a migração apenas porque este documento antigo diz que ela estava pendente.
+
 # Memória de continuidade — OmegaCMMS
 
 > **Instrução para qualquer assistente que retomar este projeto:** leia este arquivo antes de propor alterações. Em seguida, confira os arquivos atuais na branch indicada; este documento é um resumo de continuidade, não substitui a leitura do código nem garante que o estado do repositório continue igual.
