@@ -441,6 +441,7 @@ const F={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&X[b.dataset.a])X[b.dataset.a](b.dataset.p,b)});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-f]');if(f){e.preventDefault();F[f.dataset.f](f)}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){view.q=e.target.value;$('#lista').innerHTML=veiRows(false)}});
+document.addEventListener('input',e=>{if(e.target.id!=='os-vehicle-search')return;const f=e.target.form,s=f&&f.elements.vid;if(!s)return;const q=e.target.value,sel=s.value,L=[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).filter(v=>!q||match(v,q));s.innerHTML=L.length?L.map(v=>`<option value="${v.id}">${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join(''):'<option value="" disabled selected>Nenhum veículo encontrado</option>';if(L.some(v=>v.id===sel))s.value=sel;else if(L.length)s.selectedIndex=0});
 document.addEventListener('input',e=>{const l=e.target.dataset&&e.target.dataset.leg;if(l){const s=stage.find(x=>x.id===l);if(s)s.legenda=e.target.value}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.leg){e.preventDefault();e.target.blur()}});
 document.addEventListener('change',async e=>{const i=e.target;if(!i.matches||!i.matches('input[data-fotos]'))return;
@@ -482,6 +483,7 @@ function formRev(vid,o){const v=S.veiculos.find(x=>x.id===vid);
  <label>Mecânico responsável<select name="resp">${S.mecanicos.map(m=>`<option ${m.id===S.me?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
  <div class="sg" id="sg"></div><p class="err" id="ferr"></p><div class="ac">${FOTOBTN}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar revisão</button></div></form>`);const f=$('#dlg form');if(o){f.dataset.man=1;if(o.retorno_resp)f.dataset.rr=o.retorno_resp}rbox(f)}
 function formOS(vid){modal(`<form data-f="os"><input type="hidden" name="from" value="${vid||''}"><h3>Abrir OS</h3>
+ <label>Pesquisar veículo<input id="os-vehicle-search" type="search" placeholder="Placa, chassi, marca, modelo ou cor…" autocomplete="off" aria-label="Pesquisar veículo para abrir OS"></label>
  <label>Veículo<select name="vid" required>${[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join('')}</select></label>
  <label>O que está acontecendo<textarea name="desc" rows="3" required placeholder="Descreva o problema ou o serviço pedido"></textarea></label>
  ${catChips(null)}<div id="rb"></div>
