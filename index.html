@@ -606,19 +606,49 @@ async function readPlatePhoto(file){
   const el=$('#ocr-status');if(el)el.textContent='Reconhecendo placa… '+p+'%';
  });
  const found=[],diagnostics=[],modes=[6,11,13,7,8,10],variants=['Imagem inteira (cinza)','Recorte central','Recorte ampliado'];
- let attempt=0;
+ const lineCrops=[],seenRects=new Set();let attempt=0;
+ // Primeira etapa: OCR normal e coleta das caixas de texto que podem conter a placa.
  for(let i=0;i<canvases.length;i++){
   for(const mode of modes){
    attempt++;
    await worker.setParameters({tessedit_pageseg_mode:String(mode),tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',preserve_interword_spaces:'1'});
    const result=await worker.recognize(canvases[i]);
-   const raw=String(result.data.text||'').trim();
-   const confidence=Math.round(Number(result.data.confidence)||0);
-   const lines=Array.isArray(result.data.lines)&&result.data.lines.length
-    ?result.data.lines.map(line=>String(line.text||''))
-    :raw.split(/\r?\n/);
+   const raw=String(result.data.text||'').trim(),confidence=Math.round(Number(result.data.confidence)||0);
+   const lines=Array.isArray(result.data.lines)&&result.data.lines.length?result.data.lines.map(line=>String(line.text||'')):raw.split(/\r?\n/);
    const candidates=plateCandidates(lines);
    diagnostics.push({attempt,variant:variants[i],mode,confidence,raw,candidates:candidates.map(x=>x.plate)});
+   candidates.forEach(x=>found.push({...x,confidence,attempt}));
+   // Tesseract fornece caixas (bbox) por linha. Recortamos só linhas curtas,
+   // ampliando a região para o OCR não misturar a placa com o cenário.
+   if([6,11,7].includes(mode)&&Array.isArray(result.data.lines)){
+    result.data.lines.forEach(line=>{
+     const text=String(line.text||''),clean=text.toUpperCase().replace(/[^A-Z0-9]/g,'');
+     const b=line.bbox;if(clean.length<5||clean.length>10||!b)return;
+     const x0=Number(b.x0),y0=Number(b.y0),x1=Number(b.x1),y1=Number(b.y1);
+     if(![x0,y0,x1,y1].every(Number.isFinite)||x1<=x0||y1<=y0)return;
+     const padX=Math.max((x1-x0)*.42,12),padY=Math.max((y1-y0)*.85,10);
+     const left=Math.max(0,Math.floor(x0-padX)),top=Math.max(0,Math.floor(y0-padY));
+     const right=Math.min(canvases[i].width,Math.ceil(x1+padX)),bottom=Math.min(canvases[i].height,Math.ceil(y1+padY));
+     const key=[i,left,top,right,bottom].join(':');if(seenRects.has(key)||right-left<25||bottom-top<8)return;
+     seenRects.add(key);
+     const crop=document.createElement('canvas'),cw=right-left,ch=bottom-top,scale=Math.min(4,Math.max(2,1000/cw));
+     crop.width=Math.round(cw*scale);crop.height=Math.round(ch*scale);
+     crop.getContext('2d').drawImage(canvases[i],left,top,cw,ch,0,0,crop.width,crop.height);
+     lineCrops.push({canvas:crop,variant:'Recorte automático da linha '+(line.text||'').trim()+' · '+variants[i]});
+    });
+   }
+  }
+ }
+ // Segunda etapa: até 12 recortes automáticos, com segmentação de linha e palavra.
+ for(const item of lineCrops.slice(0,12)){
+  for(const mode of [7,8]){
+   attempt++;
+   await worker.setParameters({tessedit_pageseg_mode:String(mode),tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',preserve_interword_spaces:'1'});
+   const result=await worker.recognize(item.canvas),raw=String(result.data.text||'').trim();
+   const confidence=Math.round(Number(result.data.confidence)||0);
+   const lines=Array.isArray(result.data.lines)&&result.data.lines.length?result.data.lines.map(line=>String(line.text||'')):raw.split(/\r?\n/);
+   const candidates=plateCandidates(lines);
+   diagnostics.push({attempt,variant:item.variant,mode,confidence,raw,candidates:candidates.map(x=>x.plate)});
    candidates.forEach(x=>found.push({...x,confidence,attempt}));
   }
  }
@@ -629,7 +659,6 @@ async function readPlatePhoto(file){
   else{prev.hits++;if(x.corrections<prev.corrections)Object.assign(prev,x,{hits:prev.hits});}
  });
  const alternatives=[...grouped.values()].sort((a,b)=>b.hits-a.hits||a.corrections-b.corrections||b.confidence-a.confidence);
- // Só sugere automaticamente uma leitura literal repetida em pelo menos duas tentativas.
  const exact=alternatives.filter(x=>x.corrections===0);
  const best=exact.length===1&&exact[0].hits>=2?exact[0]:null;
  return {best,alternatives,diagnostics};
@@ -663,7 +692,7 @@ async function handlePlatePhoto(input){
 
 /* ---------- formulários ---------- */
 function formVei(v){v=v||{};const g=k=>esc(v[k]==null?'':v[k]);modal(`<form data-f="vei"><input type="hidden" name="id" value="${g('id')}"><h3>${v.id?'Editar veículo':'Novo veículo'}</h3><p class="mu">A placa é o principal identificador na busca.</p>
- <div class="g2"><div><label>Placa<input name="placa" required maxlength="8" placeholder="ABC1D23" value="${g('placa')}" style="text-transform:uppercase"></label><div class="hd" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="ocr-plate-button" data-a="ocrPlaca">Fotografar placa</button><button type="button" class="btn sm" id="ocr-gallery-button" data-a="ocrGaleria">Escolher da galeria</button></div><input id="ocr-placa-file" type="file" accept="image/*" capture="environment" hidden><input id="ocr-gallery-file" type="file" accept="image/*" hidden><p class="mu" id="ocr-status" aria-live="polite" style="font-size:13px;margin:6px 0 0">A leitura é uma sugestão. Confira a placa antes de salvar.</p><details id="ocr-diagnostics" class="ocr-diagnostics" hidden><summary>Ver diagnóstico do OCR (18 tentativas)</summary><div id="ocr-diagnostics-content"></div></details></div><label>Chassi (17 caracteres)<input name="chassi" maxlength="17" value="${g('chassi')}" style="text-transform:uppercase"></label></div>
+ <div class="g2"><div><label>Placa<input name="placa" required maxlength="8" placeholder="ABC1D23" value="${g('placa')}" style="text-transform:uppercase"></label><div class="hd" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="ocr-plate-button" data-a="ocrPlaca">Fotografar placa</button><button type="button" class="btn sm" id="ocr-gallery-button" data-a="ocrGaleria">Escolher da galeria</button></div><input id="ocr-placa-file" type="file" accept="image/*" capture="environment" hidden><input id="ocr-gallery-file" type="file" accept="image/*" hidden><p class="mu" id="ocr-status" aria-live="polite" style="font-size:13px;margin:6px 0 0">A leitura é uma sugestão. Confira a placa antes de salvar.</p><details id="ocr-diagnostics" class="ocr-diagnostics" hidden><summary>Ver diagnóstico do OCR (tentativas e recortes automáticos)</summary><div id="ocr-diagnostics-content"></div></details></div><label>Chassi (17 caracteres)<input name="chassi" maxlength="17" value="${g('chassi')}" style="text-transform:uppercase"></label></div>
  <div class="g2"><label>Marca<input name="marca" required value="${g('marca')}"></label><label>Modelo<input name="modelo" required value="${g('modelo')}"></label></div>
  <div class="g2"><label>Ano<input name="ano" type="number" min="1980" max="2100" required value="${g('ano')}"></label><label>Cor<input name="cor" required value="${g('cor')}"></label></div>
  <div class="g2"><label>Km atual<input name="km" type="number" min="0" required value="${g('km')}"></label><label>Setor ou identificação<input name="setor" value="${g('setor')}"></label></div>
