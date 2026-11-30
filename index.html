@@ -515,6 +515,80 @@ document.addEventListener('input',e=>{const t=e.target,f=t.form;if(!f||t.name!==
 document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km'].includes(t.name))rbox(f)});
 
 
+
+/* ---------- detector de placas YOLOX (local no navegador) ---------- */
+let omegaPlateSession=null,omegaPlateSessionLoading=null,omegaOrtLoading=null;
+const PLATE_MODEL_URL='https://huggingface.co/faisalthaheem/open-lpr-models/resolve/main/plate_yolox_tiny_640.onnx';
+const ORT_VERSION='1.20.1';
+function loadPlateOrt(){
+ if(window.ort)return Promise.resolve(window.ort);
+ if(omegaOrtLoading)return omegaOrtLoading;
+ omegaOrtLoading=new Promise((resolve,reject)=>{
+  const old=document.querySelector('script[data-omega-ort]');
+  if(old){old.addEventListener('load',()=>window.ort?resolve(window.ort):reject(new Error('Runtime do detector indisponível.')),{once:true});old.addEventListener('error',()=>reject(new Error('Não foi possível carregar o detector.')),{once:true});return}
+  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@'+ORT_VERSION+'/dist/ort.min.js';sc.async=true;sc.dataset.omegaOrt='1';
+  sc.onload=()=>window.ort?resolve(window.ort):reject(new Error('Runtime ONNX não ficou disponível.'));
+  sc.onerror=()=>reject(new Error('Falha ao carregar o runtime ONNX.'));document.head.appendChild(sc);
+ }).catch(e=>{omegaOrtLoading=null;throw e});return omegaOrtLoading;
+}
+async function getPlateDetector(){
+ if(omegaPlateSession)return omegaPlateSession;
+ if(omegaPlateSessionLoading)return omegaPlateSessionLoading;
+ omegaPlateSessionLoading=(async()=>{
+  const ort=await loadPlateOrt();
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@'+ORT_VERSION+'/dist/';
+  const session=await ort.InferenceSession.create(PLATE_MODEL_URL,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  omegaPlateSession=session;return session;
+ })().catch(e=>{omegaPlateSessionLoading=null;throw e});
+ return omegaPlateSessionLoading;
+}
+function plateNms(boxes,limit=6){
+ boxes.sort((a,b)=>b.score-a.score);const kept=[];
+ while(boxes.length&&kept.length<limit){
+  const a=boxes.shift();kept.push(a);
+  for(let i=boxes.length-1;i>=0;i--){
+   const b=boxes[i],x=Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)),y=Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
+   const inter=x*y,union=(a.x2-a.x1)*(a.y2-a.y1)+(b.x2-b.x1)*(b.y2-b.y1)-inter;
+   if(union>0&&inter/union>.45)boxes.splice(i,1);
+  }
+ }
+ return kept;
+}
+async function detectPlateRegions(file){
+ const started=Date.now(),bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+ const W=bitmap.width,H=bitmap.height,S=640,scale=Math.min(S/W,S/H),rw=Math.max(1,Math.round(W*scale)),rh=Math.max(1,Math.round(H*scale));
+ const padX=Math.floor((S-rw)/2),padY=Math.floor((S-rh)/2);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=S;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='rgb(114,114,114)';ctx.fillRect(0,0,S,S);ctx.drawImage(bitmap,0,0,W,H,padX,padY,rw,rh);bitmap.close();
+ const pixels=ctx.getImageData(0,0,S,S).data,input=new Float32Array(3*S*S),plane=S*S;
+ for(let y=0;y<S;y++)for(let x=0;x<S;x++){const p=(y*S+x)*4,k=y*S+x;input[k]=pixels[p]/255;input[plane+k]=pixels[p+1]/255;input[2*plane+k]=pixels[p+2]/255}
+ const session=await getPlateDetector(),tensor=new window.ort.Tensor('float32',input,[1,3,S,S]),feeds={};
+ feeds[session.inputNames[0]]=tensor;
+ const outputs=await session.run(feeds),out=outputs[session.outputNames[0]],dims=out.dims,data=out.data;
+ let rows=0,cols=0,transposed=false;
+ if(dims.length===3){if(dims[2]>=5){rows=dims[1];cols=dims[2]}else if(dims[1]>=5){rows=dims[2];cols=dims[1];transposed=true}}
+ if(!rows||cols<5)throw new Error('Formato de saída do detector não reconhecido: '+dims.join('×'));
+ const val=(r,c)=>transposed?data[c*rows+r]:data[r*cols+c],boxes=[];
+ for(let i=0;i<rows;i++){
+  const score=cols>=6?val(i,4)*val(i,5):val(i,4);
+  if(!Number.isFinite(score)||score<.30)continue;
+  const cx=val(i,0),cy=val(i,1),bw=val(i,2),bh=val(i,3);
+  if(![cx,cy,bw,bh].every(Number.isFinite)||bw<=0||bh<=0)continue;
+  const x1=Math.max(0,(cx-bw/2-padX)/scale),y1=Math.max(0,(cy-bh/2-padY)/scale),x2=Math.min(W,(cx+bw/2-padX)/scale),y2=Math.min(H,(cy+bh/2-padY)/scale);
+  if(x2-x1<24||y2-y1<10)continue;
+  boxes.push({x1,y1,x2,y2,score});
+ }
+ const best=plateNms(boxes);
+ const crops=best.map((b,i)=>{
+  const px=(b.x2-b.x1)*.10,py=(b.y2-b.y1)*.18,left=Math.max(0,Math.floor(b.x1-px)),top=Math.max(0,Math.floor(b.y1-py)),right=Math.min(W,Math.ceil(b.x2+px)),bottom=Math.min(H,Math.ceil(b.y2+py));
+  const c=document.createElement('canvas'),cw=right-left,ch=bottom-top,m=Math.min(4,Math.max(2,1200/cw));
+  c.width=Math.round(cw*m);c.height=Math.round(ch*m);c.getContext('2d').drawImage(canvas,left/ W*S,top/H*S,c.width,c.height);
+  return {canvas:c,variant:'Placa localizada '+(i+1)+' · '+Math.round(b.score*100)+'%',score:b.score};
+ });
+ return {crops,boxes:best.map(b=>({score:Math.round(b.score*100),x:Math.round(b.x1),y:Math.round(b.y1),w:Math.round(b.x2-b.x1),h:Math.round(b.y2-b.y1)})),elapsed:Date.now()-started};
+}
+
 /* ---------- leitura assistida de placas (OCR local) ---------- */
 let omegaOcrWorker=null,omegaOcrLoading=null;
 const OCR_SCRIPT='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
@@ -603,71 +677,63 @@ async function preparePlateCanvases(file){
 async function readPlatePhoto(file){
  if(!file||!file.type.startsWith('image/'))throw new Error('Escolha uma fotografia válida.');
  if(file.size>18*1024*1024)throw new Error('A fotografia precisa ter menos de 18 MB.');
- const canvases=await preparePlateCanvases(file),worker=await getOcrWorker(p=>{
-  const el=$('#ocr-status');if(el)el.textContent='Reconhecendo placa… '+p+'%';
+ const status=$('#ocr-status');let detected=null,detectorError=null;
+ if(status)status.textContent='Localizando a placa na imagem… (primeiro uso: baixando modelo de IA)';
+ try{detected=await detectPlateRegions(file)}catch(e){detectorError=e;console.warn('Detector de placas indisponível:',e)}
+ const baseCanvases=await preparePlateCanvases(file);
+ const worker=await getOcrWorker(p=>{
+  const el=$('#ocr-status');if(el)el.textContent='Lendo caracteres da placa… '+p+'%';
  });
- const found=[],diagnostics=[],modes=[6,11,13,7,8,10],variants=['Imagem inteira (cinza)','Recorte central','Recorte ampliado'];
- const lineCrops=[],seenRects=new Set();let attempt=0;
- // Primeira etapa: OCR normal e coleta das caixas de texto que podem conter a placa.
- for(let i=0;i<canvases.length;i++){
-  for(const mode of modes){
-   attempt++;
-   await worker.setParameters({tessedit_pageseg_mode:String(mode),tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',preserve_interword_spaces:'1'});
-   const result=await worker.recognize(canvases[i]);
-   const raw=String(result.data.text||'').trim(),confidence=Math.round(Number(result.data.confidence)||0);
-   const lines=Array.isArray(result.data.lines)&&result.data.lines.length?result.data.lines.map(line=>String(line.text||'')):raw.split(/\r?\n/);
-   const candidates=plateCandidates(lines);
-   diagnostics.push({attempt,variant:variants[i],mode,confidence,raw,candidates:candidates.map(x=>x.plate)});
-   candidates.forEach(x=>found.push({...x,confidence,attempt}));
-   // Tesseract fornece caixas (bbox) por linha. Recortamos só linhas curtas,
-   // ampliando a região para o OCR não misturar a placa com o cenário.
-   if([6,11,7].includes(mode)&&Array.isArray(result.data.lines)){
-    result.data.lines.forEach(line=>{
-     const text=String(line.text||''),clean=text.toUpperCase().replace(/[^A-Z0-9]/g,'');
-     const b=line.bbox;if(clean.length<5||clean.length>10||!b)return;
-     const x0=Number(b.x0),y0=Number(b.y0),x1=Number(b.x1),y1=Number(b.y1);
-     if(![x0,y0,x1,y1].every(Number.isFinite)||x1<=x0||y1<=y0)return;
-     const padX=Math.max((x1-x0)*.42,12),padY=Math.max((y1-y0)*.85,10);
-     const left=Math.max(0,Math.floor(x0-padX)),top=Math.max(0,Math.floor(y0-padY));
-     const right=Math.min(canvases[i].width,Math.ceil(x1+padX)),bottom=Math.min(canvases[i].height,Math.ceil(y1+padY));
-     const key=[i,left,top,right,bottom].join(':');if(seenRects.has(key)||right-left<25||bottom-top<8)return;
-     seenRects.add(key);
-     const crop=document.createElement('canvas'),cw=right-left,ch=bottom-top,scale=Math.min(4,Math.max(2,1000/cw));
-     crop.width=Math.round(cw*scale);crop.height=Math.round(ch*scale);
-     crop.getContext('2d').drawImage(canvases[i],left,top,cw,ch,0,0,crop.width,crop.height);
-     lineCrops.push({canvas:crop,variant:'Recorte automático da linha '+(line.text||'').trim()+' · '+variants[i]});
-    });
-   }
-  }
+ const found=[],diagnostics=[],modes=[6,11,13,7,8,10];
+ let attempt=0;
+ if(detected){
+  diagnostics.push({attempt:0,variant:'Detector YOLOX',mode:'IA',confidence:detected.boxes.length?Math.max(...detected.boxes.map(x=>x.score)):0,raw:detected.boxes.length?detected.boxes.map((b,i)=>'Região '+(i+1)+': '+b.w+'×'+b.h+' px · '+b.score+'%').join('\n'):'Nenhuma placa localizada',candidates:[]});
  }
- // Segunda etapa: até 12 recortes automáticos, com segmentação de linha e palavra.
- for(const item of lineCrops.slice(0,12)){
-  for(const mode of [7,8]){
+ const runOcr=async(canvas,variant,selectedModes)=>{
+  for(const mode of selectedModes){
    attempt++;
    await worker.setParameters({tessedit_pageseg_mode:String(mode),tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',preserve_interword_spaces:'1'});
-   const result=await worker.recognize(item.canvas),raw=String(result.data.text||'').trim();
-   const confidence=Math.round(Number(result.data.confidence)||0);
+   const result=await worker.recognize(canvas),raw=String(result.data.text||'').trim(),confidence=Math.round(Number(result.data.confidence)||0);
    const lines=Array.isArray(result.data.lines)&&result.data.lines.length?result.data.lines.map(line=>String(line.text||'')):raw.split(/\r?\n/);
    const candidates=plateCandidates(lines);
-   diagnostics.push({attempt,variant:item.variant,mode,confidence,raw,candidates:candidates.map(x=>x.plate)});
+   diagnostics.push({attempt,variant,mode,confidence,raw,candidates:candidates.map(x=>x.plate)});
    candidates.forEach(x=>found.push({...x,confidence,attempt}));
   }
+ };
+ if(detected&&detected.crops.length){
+  for(const item of detected.crops)await runOcr(item.canvas,item.variant,[7,6,11,8]);
+ }
+ // Se o detector não localizar uma placa, ou o recorte não produzir candidatos,
+ // mantém a leitura antiga como contingência, sem bloquear o cadastro manual.
+ if(!detected||!detected.crops.length||!found.length){
+  const variants=['Imagem inteira (cinza)','Recorte central','Recorte ampliado'];
+  for(let i=0;i<baseCanvases.length;i++)await runOcr(baseCanvases[i],variants[i],modes);
+  // Recortes automáticos agora são limitados a linhas curtas com 7–10 caracteres.
+  const lineCrops=[],seen=new Set();
+  for(let i=0;i<baseCanvases.length;i++){
+   const modeResult=await worker.recognize(baseCanvases[i]);
+   (modeResult.data.lines||[]).forEach(line=>{
+    const txt=String(line.text||''),clean=txt.toUpperCase().replace(/[^A-Z0-9]/g,''),b=line.bbox;
+    if(clean.length<7||clean.length>10||!b)return;
+    const x0=+b.x0,y0=+b.y0,x1=+b.x1,y1=+b.y1;if(![x0,y0,x1,y1].every(Number.isFinite)||x1<=x0||y1<=y0)return;
+    const px=(x1-x0)*.35,py=(y1-y0)*.8,l=Math.max(0,Math.floor(x0-px)),t=Math.max(0,Math.floor(y0-py)),r=Math.min(baseCanvases[i].width,Math.ceil(x1+px)),bt=Math.min(baseCanvases[i].height,Math.ceil(y1+py)),key=[i,l,t,r,bt].join(':');
+    if(seen.has(key)||r-l<25||bt-t<8)return;seen.add(key);
+    const c=document.createElement('canvas'),scale=Math.min(4,Math.max(2,1000/(r-l)));c.width=Math.round((r-l)*scale);c.height=Math.round((bt-t)*scale);c.getContext('2d').drawImage(baseCanvases[i],l,t,r-l,bt-t,0,0,c.width,c.height);
+    lineCrops.push({canvas:c,variant:'Recorte automático · '+variants[i]+' · '+txt.trim()});
+   });
+  }
+  for(const item of lineCrops.slice(0,6))await runOcr(item.canvas,item.variant,[7,8]);
  }
  const grouped=new Map();
- found.forEach(x=>{
-  const prev=grouped.get(x.plate);
-  if(!prev)grouped.set(x.plate,{...x,hits:1});
-  else{prev.hits++;if(x.corrections<prev.corrections)Object.assign(prev,x,{hits:prev.hits});}
- });
+ found.forEach(x=>{const prev=grouped.get(x.plate);if(!prev)grouped.set(x.plate,{...x,hits:1});else{prev.hits++;if(x.corrections<prev.corrections)Object.assign(prev,x,{hits:prev.hits})}});
  const alternatives=[...grouped.values()].sort((a,b)=>b.hits-a.hits||a.corrections-b.corrections||b.confidence-a.confidence);
- const exact=alternatives.filter(x=>x.corrections===0);
- const best=exact.length===1&&exact[0].hits>=2?exact[0]:null;
- return {best,alternatives,diagnostics};
+ const exact=alternatives.filter(x=>x.corrections===0),best=exact.length===1&&exact[0].hits>=2?exact[0]:null;
+ return {best,alternatives,diagnostics,detector:detected,detectorError:detectorError&&detectorError.message};
 }
 function renderPlateDiagnostics(items){
  const box=$('#ocr-diagnostics'),content=$('#ocr-diagnostics-content');
  if(!box||!content)return;
- content.innerHTML=items.map(x=>`<div class="ocr-attempt"><b>Tentativa ${x.attempt} · ${esc(x.variant)} · PSM ${x.mode}</b><span>Confiança geral da imagem: ${x.confidence}%</span><pre>${esc(x.raw||'(nenhum texto reconhecido)')}</pre><small>Candidatas: ${x.candidates.length?esc(x.candidates.join(', ')):'nenhuma'}</small></div>`).join('');
+ content.innerHTML=items.map(x=>`<div class="ocr-attempt"><b>${x.mode==='IA'?'Etapa de detecção · ':`Tentativa ${x.attempt} · `}${esc(x.variant)}${x.mode==='IA'?'':` · PSM ${x.mode}`}</b><span>${x.mode==='IA'?'Confiança do detector:':'Confiança do OCR:'} ${x.confidence}%</span><pre>${esc(x.raw||'(nenhum texto reconhecido)')}</pre><small>Candidatas: ${x.candidates.length?esc(x.candidates.join(', ')):'nenhuma'}</small></div>`).join('');
  box.hidden=false;
 }
 async function handlePlatePhoto(input){
@@ -685,7 +751,7 @@ async function handlePlatePhoto(input){
    const options=result.alternatives.slice(0,5);
    if(status)status.innerHTML='<span>Não preenchi automaticamente para evitar uma placa incorreta. Toque na leitura correta:</span><div class="hd" style="gap:6px;flex-wrap:wrap;margin-top:8px">'+options.map(x=>'<button type="button" class="btn sm" data-a="selectPlate" data-p="'+esc(x.plate)+'">'+esc(x.plate)+(x.hits>1?' · '+x.hits+'x':'')+'</button>').join('')+'</div><small class="mu" style="display:block;margin-top:6px">Confira os caracteres selecionados antes de salvar.</small>';
   }else{
-   if(status)status.textContent='Não consegui identificar a placa. Abra “Ver diagnóstico do OCR” para conferir o que foi lido em cada tentativa.';
+   if(status)status.textContent=result.detectorError?'O detector não carregou ('+result.detectorError+'). Use outra foto ou digite a placa. Veja o diagnóstico.':result.detector&&result.detector.crops.length?'A placa foi localizada, mas os caracteres não ficaram legíveis. Tente uma foto mais próxima ou digite manualmente. Veja o diagnóstico.':'Não localizei uma placa nesta foto. Tente enquadrar a placa mais de perto ou digite manualmente. Veja o diagnóstico.';
   }
  }catch(e){if(status)status.textContent=e&&e.message?e.message:'Erro ao processar a fotografia. Digite a placa manualmente.'}
  finally{buttons.forEach(b=>{if(b)b.disabled=false})}
