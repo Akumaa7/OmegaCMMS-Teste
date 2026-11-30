@@ -562,7 +562,7 @@ async function detectPlateRegions(file){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=S;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='rgb(114,114,114)';ctx.fillRect(0,0,S,S);ctx.drawImage(bitmap,0,0,W,H,padX,padY,rw,rh);bitmap.close();
  const pixels=ctx.getImageData(0,0,S,S).data,input=new Float32Array(3*S*S),plane=S*S;
- for(let y=0;y<S;y++)for(let x=0;x<S;x++){const p=(y*S+x)*4,k=y*S+x;input[k]=pixels[p]/255;input[plane+k]=pixels[p+1]/255;input[2*plane+k]=pixels[p+2]/255}
+ for(let y=0;y<S;y++)for(let x=0;x<S;x++){const p=(y*S+x)*4,k=y*S+x;input[k]=pixels[p];input[plane+k]=pixels[p+1];input[2*plane+k]=pixels[p+2]}
  const session=await getPlateDetector(),tensor=new window.ort.Tensor('float32',input,[1,3,S,S]),feeds={};
  feeds[session.inputNames[0]]=tensor;
  const outputs=await session.run(feeds),out=outputs[session.outputNames[0]],dims=out.dims,data=out.data;
