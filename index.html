@@ -246,6 +246,13 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .detail-block.resolved{border-left:3px solid var(--ok);padding-left:12px;margin-top:8px}
 #dlg::backdrop{background:#11182799;backdrop-filter:blur(7px)}
 #dlg{border:1px solid var(--ln);border-radius:18px;padding:16px;width:min(620px,calc(100% - 24px));max-height:88dvh;background:var(--sf);color:var(--ink);box-shadow:0 24px 80px #0005}
+
+.os-origin-accordion{border:1px solid var(--ln);border-radius:12px;margin:10px 0;padding:0 12px;background:var(--bg)}
+.os-origin-accordion>summary{cursor:pointer;list-style:none;padding:13px 2px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.os-origin-accordion>summary::-webkit-details-marker{display:none}
+.os-origin-accordion>summary::after{content:'＋';margin-left:auto;color:var(--pr)}
+.os-origin-accordion[open]>summary::after{content:'−'}
+.os-origin-accordion .detail-block{padding-top:4px;border-bottom:0}
 </style>
 </head>
 <body>
@@ -702,8 +709,8 @@ function motoristasRows(){
 }
 function motoristaVeiculo(){
  const v=S.veiculos.find(x=>x.id===view.id);if(!v){view.id=null;return motoristasLista()}
- const os=[...S.ordens_servico].filter(o=>o.veiculo_id===v.id).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
- const rev=[...S.revisoes].filter(r=>r.veiculo_id===v.id).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+ const os=[...S.ordens_servico].filter(o=>o.veiculo_id===v.id).sort((a,b)=>Date.parse(b.aberta_em||b.data)-Date.parse(a.aberta_em||a.data));
+ const rev=[...S.revisoes].filter(r=>r.veiculo_id===v.id).sort(ordenarHistorico);
  return `<button class="link vehicle-back" data-a="abrir">‹ Voltar para veículos</button>
  <section class="vehicle-hero">
   <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
@@ -741,8 +748,10 @@ function veiLista(){
  return`<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, chassi, marca, modelo ou cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"><button class="btn pri" data-a="novoVei">Novo veículo</button></div>
  <p class="mu" style="margin:0 0 12px;--i:1">${S.veiculos.length} veículos, ${venc} com revisão vencida, ${S.veiculos.filter(v=>osAb(v.id).length).length} com OS aberta</p><div id="lista">${veiRows(true)}</div>`}
 /* histórico: resumo, filtros, páginas de 10 e itens recolhidos (as fotos só entram quando o item abre) */
+function instanteHistorico(r){const t=r&&r.registrada_em?Date.parse(r.registrada_em):NaN;if(Number.isFinite(t))return t;const d=String(r&&r.data||'');const n=Date.parse(d.slice(0,10)+'T00:00:00');return Number.isFinite(n)?n:0}
+function ordenarHistorico(a,b){return instanteHistorico(b)-instanteHistorico(a)||(Number(b.km)||0)-(Number(a.km)||0)}
 function hfil(i){const h=HH(),q=norm(h.q);
- return i.rs.filter(r=>(!h.t||r.tipo===h.t)&&(!h.a||r.data.slice(0,4)===h.a)&&(!q||norm([r.descricao,r.pecas,r.mecanico_nome,fd(r.data)].join(' ')).includes(q))).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.km||0)-(a.km||0))}
+ return i.rs.filter(r=>(!h.t||r.tipo===h.t)&&(!h.a||r.data.slice(0,4)===h.a)&&(!q||norm([r.descricao,r.pecas,r.mecanico_nome,fd(r.data)].join(' ')).includes(q))).sort(ordenarHistorico)}
 function histCtl(i){const rs=i.rs,h=HH();if(!rs.length)return'';
  const tot=rs.reduce((s,r)=>s+(+r.custo||0),0),pv=rs.filter(r=>r.tipo==='preventiva').length,yrs=[...new Set(rs.map(r=>r.data.slice(0,4)))];
  return`<p class="hs"><span><b>${pv}</b> ${pv===1?'preventiva':'preventivas'}</span><span><b>${rs.length-pv}</b> ${rs.length-pv===1?'corretiva':'corretivas'}</span><span>Custo total <b>${fm(tot)}</b></span></p>`+
@@ -777,7 +786,7 @@ function detalheRevisao(r){
  const chavesFoto=a=>a.id||a.caminho||a.url;
  const fotosCorrecao=[...new Map([...fotosRev,...fotosResposta].map(a=>[chavesFoto(a),a])).values()];
  modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${o?'CORREÇÃO DE ORDEM DE SERVIÇO':'REGISTRO DE REVISÃO'}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
- ${o?`<section class="detail-block"><small>Problema informado na OS · ${dataHoraEvento(o.aberta_em,o.data)}</small><p>${scan(o.descricao).h}</p>${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:''}</section>`:''}
+ ${o?`<details class="os-origin-accordion"><summary>Problema informado na OS <span class="mu">· ${dataHoraEvento(o.aberta_em,o.data)}</span></summary><section class="detail-block"><p class="mu">Aberta em: <b>${dataHoraEvento(o.aberta_em,o.data)}</b></p><p class="mu">Solicitante: <b>${esc(o.solicitante||"Não informado")}</b></p><p class="mu">Prioridade: <b>${esc(o.prioridade||"Não informada")}</b>${o.categoria?` · Categoria: <b>${esc(cat(o.categoria)?.nome||"Outra")}</b>`:""}</p><p>${scan(o.descricao).h}</p>${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:""}</section></details>`:'' }}
  <section class="detail-block resolved"><small>${o?'O que foi feito para corrigir':'Descrição da revisão'}</small><p>${scan(textoCorrecao(r,o)).h}</p><p class="mu">${dataHoraEvento(r.registrada_em,r.data)} · ${esc(r.mecanico_nome)} · ${fk(r.km)}${r.custo?' · '+fm(r.custo):''}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${r.pecas?`<p><b>Peças:</b> ${esc(r.pecas)}</p>`:''}${fotosCorrecao.length?`<h4>Fotos da correção</h4>${galeria(fotosCorrecao)}`:''}</section>${o&&o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button><button class="btn pri" data-a="reabrirOS" data-p="${o.id}">Reabrir OS</button></div>`:''}</div>`)
 }
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
