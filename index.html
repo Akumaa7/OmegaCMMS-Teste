@@ -145,6 +145,52 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .bar:has(h2)>div{flex:1;min-width:190px}
 @media (max-width:600px){header{flex-wrap:wrap}header .lg{flex:1 1 100%}.hb{margin-left:auto}nav{padding:0 12px;gap:6px}nav button{flex:1 1 calc(33.333% - 6px);max-width:none;padding:9px 4px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.draw path{stroke-dashoffset:0!important;fill-opacity:1!important}}
+
+/* Repaginação da área de veículos */
+.vehicle-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;padding:14px 16px;margin:0 0 10px;text-align:left;color:var(--ink);background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--ln);border-radius:14px;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s}
+.vehicle-card:hover{transform:translateY(-2px);box-shadow:0 7px 20px #00000012}
+.vehicle-card.venc{border-left-color:var(--er)}.vehicle-card.prox{border-left-color:#e0a400}.vehicle-card.ok{border-left-color:var(--ok)}
+.vehicle-plate{display:flex;align-items:center;justify-content:center;min-width:108px}
+.vehicle-plate .pl b{font-size:23px;padding:2px 9px}
+.vehicle-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.vehicle-main>strong{font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+.vehicle-sub{font-size:13px;color:var(--mu)}.vehicle-sub i{font-style:normal;padding:0 3px;color:var(--mu)}
+.vehicle-meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:5px}
+.vehicle-meta>span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.vehicle-meta small,.vehicle-specs small{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.045em}
+.vehicle-meta b{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.vehicle-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:130px}
+.vehicle-side .bd{max-width:100%;white-space:normal;text-align:center}
+.vehicle-open{font-size:12px;color:var(--mu);white-space:nowrap}
+.vehicle-back{margin:0 0 10px}
+.vehicle-hero{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:18px;margin-bottom:14px}
+.vehicle-identity{display:flex;align-items:center;gap:18px;min-width:0;padding-bottom:16px;border-bottom:1px solid var(--ln)}
+.vehicle-plate-large{min-width:0}.vehicle-plate-large .pl.big b{font-size:34px;padding:3px 13px}
+.vehicle-heading{min-width:0}.vehicle-kicker{font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--mu)}
+.vehicle-heading h2{font-size:clamp(24px,5vw,32px);margin:3px 0 8px;overflow-wrap:anywhere}
+.vehicle-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.vehicle-specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px;padding:17px 0}
+.vehicle-specs>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vehicle-specs strong{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.vehicle-spec-wide{grid-column:span 2}
+.vehicle-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--ln)}
+.vehicle-section{padding:16px}.vehicle-section-sub{font-size:13px;margin:3px 0 0}
+.vehicle-history-heading{margin:22px 0 12px}
+@media(max-width:560px){
+ .vehicle-card{grid-template-columns:minmax(0,1fr) auto;gap:9px 10px;padding:12px}
+ .vehicle-plate{grid-column:1/-1;justify-content:flex-start}
+ .vehicle-plate .pl b{font-size:21px}
+ .vehicle-main{grid-column:1;grid-row:2}
+ .vehicle-side{grid-column:2;grid-row:2;align-self:center}
+ .vehicle-meta{gap:7px 14px}
+ .vehicle-hero{padding:14px}.vehicle-identity{align-items:flex-start;gap:12px}
+ .vehicle-plate-large .pl.big b{font-size:27px;padding:3px 9px}
+ .vehicle-heading h2{font-size:25px}
+ .vehicle-specs{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 10px}
+ .vehicle-spec-wide{grid-column:1/-1}
+ .vehicle-actions{justify-content:stretch}.vehicle-actions button{flex:1}
+}
+
 </style>
 </head>
 <body>
@@ -588,7 +634,13 @@ function veiRows(anim){
  const E=evs(),ord={venc:0,prox:1,ok:2,sem:3};
  const L=S.veiculos.filter(v=>!view.q||match(v,view.q)).map(v=>({v,i:info(v)})).sort((a,b)=>ord[a.i.st]-ord[b.i.st]||a.v.placa.localeCompare(b.v.placa));
  if(!L.length)return`<p class="mu">${S.veiculos.length?`Nenhum veículo encontrado para “${esc(view.q)}”. Cadastre-o com o botão Novo veículo.`:'Nenhum veículo cadastrado. Use Novo veículo para começar o histórico.'}</p>`;
- return L.map(({v,i},n)=>`<button class="row ${i.st}" data-a="abrir" data-p="${v.id}" ${anim===false?'':`style="animation:rise .5s both;animation-delay:${n*50}ms"`}>${plate(v.placa)}<span class="rt"><b>${esc(v.marca)} ${esc(v.modelo)}</b><span>${esc(v.ano)}, ${esc(v.cor)}, ${fk(i.km)}</span><span>${i.u?'Última revisão em '+fd(i.u.data):'Nenhuma revisão registrada'}</span></span><span class="bg"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(osAb(v.id))}${vBadge(v.id,E)}</span></button>`).join('')}
+ return L.map(({v,i},n)=>`<button class="vehicle-card ${i.st}" data-a="abrir" data-p="${v.id}" ${anim===false?'':`style="animation:rise .45s both;animation-delay:${n*35}ms"`}>
+  <span class="vehicle-plate">${plate(v.placa)}</span>
+  <span class="vehicle-main"><strong>${esc(v.marca)} <b>${esc(v.modelo)}</b></strong><span class="vehicle-sub">${esc(v.ano)} <i>·</i> ${esc(v.cor||'Cor não informada')}</span>
+  <span class="vehicle-meta"><span><small>KM atual</small><b>${fk(i.km)}</b></span><span><small>Setor</small><b>${esc(v.setor)||'—'}</b></span></span></span>
+  <span class="vehicle-side"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em><span>${osBadge(osAb(v.id))}</span><span>${vBadge(v.id,E)}</span><span class="vehicle-open">Ver veículo ›</span></span>
+ </button>`).join('')
+}
 function veiLista(){
  const venc=S.veiculos.filter(v=>info(v).st==='venc').length;
  return`<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, chassi, marca, modelo ou cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"><button class="btn pri" data-a="novoVei">Novo veículo</button></div>
@@ -615,14 +667,24 @@ function histList(i,na){
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
 function veiDet(){
  const v=S.veiculos.find(x=>x.id===view.id);if(!v){view.id=null;return veiLista()}const i=info(v),oa=osAb(v.id);
- return`<button class="link" data-a="abrir">Voltar para veículos</button>
- <div class="card" style="--i:1"><div class="top">${plate(v.placa,'big')}<div><h2>${esc(v.marca)} ${esc(v.modelo)}</h2><span class="hd" style="margin-top:4px"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(oa)}${vBadge(v.id)}</span></div></div>
- <dl><dt>Chassi</dt><dd>${esc(v.chassi)||'—'}</dd><dt>Ano e cor</dt><dd>${esc(v.ano)}, ${esc(v.cor)}</dd><dt>Km atual</dt><dd>${fk(i.km)}</dd><dt>Setor</dt><dd>${esc(v.setor)||'—'}</dd>
- <dt>Próxima revisão</dt><dd>${i.pk||i.pd?[i.pk?'aos '+fk(i.pk):'',i.pd?'em '+fd(i.pd):''].filter(Boolean).join(' ou '):'não definida'}</dd></dl><p style="margin:12px 0 0"><button class="btn sm" data-a="editar" data-p="${v.id}">Editar veículo</button></p></div>
- <div class="card" style="--i:2"><div class="hd" style="justify-content:space-between"><h2>${oa.length?`OS abertas (${oa.length})`:'Ordens de serviço'}</h2><button class="btn sm pri" data-a="novaOS" data-p="${v.id}">Abrir OS</button></div>${oa.length?oa.map(osItem).join(''):'<p class="mu" style="margin:8px 0 0">Nenhuma OS aberta para este veículo.</p>'}</div>
- ${fluxo(v.id)}<div class="hd" style="justify-content:space-between;--i:3"><h2>Histórico de revisões (${i.rs.length})</h2><button class="btn pri" data-a="novaRev" data-p="${v.id}">Nova revisão</button></div>
+ return`<button class="link vehicle-back" data-a="abrir">‹ Voltar para veículos</button>
+ <section class="vehicle-hero" style="--i:1">
+  <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
+   <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO CADASTRADO</span><h2>${esc(v.marca)} <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(oa)}${vBadge(v.id)}</div></div>
+  </div>
+  <div class="vehicle-specs">
+   <div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div>
+   <div><small>Quilometragem</small><strong>${fk(i.km)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div>
+   <div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div>
+   <div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${i.pk||i.pd?[i.pk?'aos '+fk(i.pk):'',i.pd?'em '+fd(i.pd):''].filter(Boolean).join(' ou '):'Não definida'}</strong></div>
+  </div>
+  <div class="vehicle-actions"><button class="btn sm" data-a="editar" data-p="${v.id}">Editar veículo</button><button class="btn sm dg" data-a="excluir" data-p="${v.id}">Excluir veículo</button></div>
+ </section>
+ <section class="card vehicle-section" style="--i:2"><div class="hd" style="justify-content:space-between"><div><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${oa.length?oa.length+' OS em aberto':'Nenhuma OS em aberto'}</p></div><button class="btn sm pri" data-a="novaOS" data-p="${v.id}">Abrir OS</button></div>${oa.length?oa.map(osItem).join(''):'<p class="mu" style="margin:8px 0 0">Nenhuma OS aberta para este veículo.</p>'}</section>
+ ${fluxo(v.id)}<div class="hd vehicle-history-heading" style="justify-content:space-between;--i:3"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${i.rs.length} registros</p></div><button class="btn pri" data-a="novaRev" data-p="${v.id}">Nova revisão</button></div>
  <div style="--i:4">${histCtl(i)}<div id="hl">${histList(i,false)}</div></div>
- <p style="margin-top:20px;--i:5"><button class="btn sm dg" data-a="excluir" data-p="${v.id}">Excluir veículo</button></p>`}
+ `
+}
 /* OS agrupadas por veículo: cada carro vira um cartão só, com todas as OS dele dentro */
 function osLista(){
  const ab=(view.osf||'ab')==='ab',n=view.osn||20,all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id)),nAb=all.filter(o=>o.status==='aberta').length,urg=o=>o.prioridade==='urgente'?1:0;
