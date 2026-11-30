@@ -589,6 +589,75 @@ async function detectPlateRegions(file){
  return {crops,boxes:best.map(b=>({score:Math.round(b.score*100),x:Math.round(b.x1),y:Math.round(b.y1),w:Math.round(b.x2-b.x1),h:Math.round(b.y2-b.y1)})),elapsed:Date.now()-started};
 }
 
+/* ---------- reconhecedor PP-OCRv5 Mobile (CTC) ---------- */
+let omegaPpSession=null,omegaPpLoading=null,omegaPpDict=null,omegaPpDictLoading=null;
+const PP_MODEL_URL='https://huggingface.co/faisalthaheem/open-lpr-models/resolve/detector-2026.10.1/onnx/plate_ocr_ppocrv5_mobile.onnx';
+const PP_DICT_URL='https://huggingface.co/faisalthaheem/open-lpr-models/resolve/detector-2026.10.1/onnx/plate_ocr_dict.json';
+async function getPpDictionary(){
+ if(omegaPpDict)return omegaPpDict;
+ if(omegaPpDictLoading)return omegaPpDictLoading;
+ omegaPpDictLoading=fetch(PP_DICT_URL,{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error('Dicionário PP-OCR indisponível (HTTP '+r.status+').');return r.json()}).then(d=>{
+  if(!Array.isArray(d)||d.length!==18383)throw new Error('Dicionário PP-OCR inválido ou incompatível.');
+  omegaPpDict=['',...d,' '];return omegaPpDict;
+ }).catch(e=>{omegaPpDictLoading=null;throw e});
+ return omegaPpDictLoading;
+}
+async function getPpSession(){
+ if(omegaPpSession)return omegaPpSession;
+ if(omegaPpLoading)return omegaPpLoading;
+ omegaPpLoading=(async()=>{
+  const ort=await loadPlateOrt();
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@'+ORT_VERSION+'/dist/';
+  const session=await ort.InferenceSession.create(PP_MODEL_URL,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  omegaPpSession=session;return session;
+ })().catch(e=>{omegaPpLoading=null;throw e});
+ return omegaPpLoading;
+}
+function ppPreprocess(canvas){
+ const height=48,bucket=8,maxWidth=320,scaled=Math.round(canvas.width*height/canvas.height);
+ const width=Math.max(bucket,Math.min(maxWidth,Math.floor(scaled/bucket)*bucket));
+ const c=document.createElement('canvas');c.width=width;c.height=height;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='white';ctx.fillRect(0,0,width,height);ctx.drawImage(canvas,0,0,width,height);
+ const px=ctx.getImageData(0,0,width,height).data,plane=width*height,input=new Float32Array(3*plane);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const p=(y*width+x)*4,k=y*width+x;
+  input[k]=(px[p]/255-.5)/.5;
+  input[plane+k]=(px[p+1]/255-.5)/.5;
+  input[2*plane+k]=(px[p+2]/255-.5)/.5;
+ }
+ return {input,width};
+}
+function ppDecode(output,dict,validSteps){
+ let dims=output.dims,data=output.data;
+ if(dims.length===3){if(dims[0]!==1)throw new Error('Saída PP-OCR inesperada: '+dims.join('×'));data=data.subarray(0,dims[1]*dims[2]);}
+ else if(dims.length!==2)throw new Error('Formato de saída PP-OCR inválido: '+dims.join('×'));
+ const steps=dims.length===3?dims[1]:dims[0],classes=dims.length===3?dims[2]:dims[1];
+ if(classes!==dict.length)throw new Error('Modelo e dicionário PP-OCR não correspondem ('+classes+' classes; '+dict.length+' rótulos).');
+ const limit=Math.min(steps,validSteps),text=[],scores=[];let previous=-1;
+ for(let t=0;t<limit;t++){
+  const off=t*classes;let max=-Infinity,index=0,sum=0;
+  for(let j=0;j<classes;j++){const v=data[off+j];if(v>max){max=v;index=j}sum+=Math.exp(v)}
+  // O grafo PP-OCR já emite probabilidades; se vierem logits, usa softmax.
+  let confidence=max;
+  if(max<0||max>1||sum<.98||sum>1.02){
+   let total=0;for(let j=0;j<classes;j++)total+=Math.exp(data[off+j]-max);
+   confidence=1/total;
+  }
+  if(index!==previous&&index!==0&&dict[index]){text.push(dict[index]);scores.push(confidence)}
+  previous=index;
+ }
+ const raw=text.join(''),clean=raw.replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+ return {text:clean,raw,confidence:scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length*100):0};
+}
+async function recognizeWithPp(canvas){
+ const [session,dict]=await Promise.all([getPpSession(),getPpDictionary()]);
+ const prep=ppPreprocess(canvas),tensor=new window.ort.Tensor('float32',prep.input,[1,3,48,prep.width]),feeds={};
+ feeds[session.inputNames[0]]=tensor;
+ const outputs=await session.run(feeds),out=outputs[session.outputNames[0]];
+ return ppDecode(out,dict,Math.max(1,prep.width/8));
+}
+
 /* ---------- leitura assistida de placas (OCR local) ---------- */
 let omegaOcrWorker=null,omegaOcrLoading=null;
 const OCR_SCRIPT='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
@@ -701,6 +770,17 @@ async function readPlatePhoto(file){
   }
  };
  if(detected&&detected.crops.length){
+  // PP-OCRv5 é o reconhecedor principal; Tesseract permanece como segunda opinião.
+  for(const item of detected.crops){
+   try{
+    const r=await recognizeWithPp(item.canvas),candidates=plateCandidates([r.text]);
+    diagnostics.push({attempt:++attempt,variant:item.variant,mode:'PP-OCRv5',confidence:r.confidence,raw:r.raw||'(nenhum caractere reconhecido)',candidates:candidates.map(x=>x.plate)});
+    candidates.forEach(x=>found.push({...x,confidence:r.confidence,attempt,source:'PP-OCRv5'}));
+   }catch(e){
+    console.warn('PP-OCRv5 indisponível:',e);
+    diagnostics.push({attempt:++attempt,variant:item.variant,mode:'PP-OCRv5',confidence:0,raw:'Falha no reconhecedor: '+(e.message||e),candidates:[]});
+   }
+  }
   for(const item of detected.crops)await runOcr(item.canvas,item.variant,[7,6,11,8]);
  }
  // Se o detector não localizar uma placa, ou o recorte não produzir candidatos,
@@ -733,7 +813,7 @@ async function readPlatePhoto(file){
 function renderPlateDiagnostics(items){
  const box=$('#ocr-diagnostics'),content=$('#ocr-diagnostics-content');
  if(!box||!content)return;
- content.innerHTML=items.map(x=>`<div class="ocr-attempt"><b>${x.mode==='IA'?'Etapa de detecção · ':`Tentativa ${x.attempt} · `}${esc(x.variant)}${x.mode==='IA'?'':` · PSM ${x.mode}`}</b><span>${x.mode==='IA'?'Confiança do detector:':'Confiança do OCR:'} ${x.confidence}%</span><pre>${esc(x.raw||'(nenhum texto reconhecido)')}</pre><small>Candidatas: ${x.candidates.length?esc(x.candidates.join(', ')):'nenhuma'}</small></div>`).join('');
+ content.innerHTML=items.map(x=>`<div class="ocr-attempt"><b>${x.mode==='IA'?'Etapa de detecção · ':`Tentativa ${x.attempt} · `}${esc(x.variant)}${x.mode==='IA'?'':x.mode==='PP-OCRv5'?' · PP-OCRv5':` · PSM ${x.mode}`}</b><span>${x.mode==='IA'?'Confiança do detector:':'Confiança do OCR:'} ${x.confidence}%</span><pre>${esc(x.raw||'(nenhum texto reconhecido)')}</pre><small>Candidatas: ${x.candidates.length?esc(x.candidates.join(', ')):'nenhuma'}</small></div>`).join('');
  box.hidden=false;
 }
 async function handlePlatePhoto(input){
