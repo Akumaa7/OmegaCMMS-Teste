@@ -399,7 +399,7 @@ const DBERR=['PGRST204','PGRST205','42703','42P01','23502'];
 const typing=()=>{const a=document.activeElement;return!!(a&&a.closest&&a.closest('#main')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))};
 const HH=()=>view.h||(view.h={q:'',t:'',a:'',n:10});
 /* OS abertas de um veículo: urgentes primeiro, depois as mais antigas */
-const osAb=vid=>S.ordens_servico.filter(o=>o.veiculo_id===vid&&o.status==='aberta').sort((a,b)=>(b.prioridade==='urgente')-(a.prioridade==='urgente')||a.data.localeCompare(b.data));
+const osAb=vid=>S.ordens_servico.filter(o=>o.veiculo_id===vid&&o.status==='aberta').sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.prioridade==='urgente')-(a.prioridade==='urgente'));
 const osBadge=L=>{if(!L.length)return'';const u=L.some(o=>o.prioridade==='urgente');return`<em class="bd b-${u?'er':'wn'}">${L.length} ${L.length===1?'OS aberta':'OS abertas'}${u?', urgente':''}</em>`};
 function podeEditarOS(o){return !!(P.user&&o&&(P.admin||o.criado_por===P.user))}
 function osItem(o){
@@ -761,8 +761,8 @@ function dataHoraDemo(v,hora){if(!v)return'—';const d=new Date(String(v).slice
 function detalheOS(o){
  const abertura=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura'),resposta=fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta'),r=S.revisoes.find(x=>x.os_id===o.id),v=S.veiculos.find(x=>x.id===o.veiculo_id);
  modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">ORDEM DE SERVIÇO</span><h3>${esc(v?.placa||'Veículo')} · ${o.status==='aberta'?'Pendente':'Resolvida'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
- <section class="detail-block"><small>Problema relatado</small><p>${scan(o.descricao).h}</p><p class="mu">Aberta em ${dataHora(o.data)} · Solicitante: ${esc(o.solicitante)}</p>${abertura.length?`<h4>Fotos da abertura</h4>${galeria(abertura)}`:''}</section>
- ${r?`<section class="detail-block resolved"><small>Correção registrada</small><p>${scan(r.descricao).h}</p><p class="mu">${dataHora(r.data)} · ${esc(r.mecanico_nome)} · ${fk(r.km)}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${resposta.length?`<h4>Fotos da correção</h4>${galeria(resposta)}`:''}</section>`:o.status==='aberta'?'<p class="mu">Esta OS ainda aguarda correção.</p>':''}
+ <section class="detail-block"><small>Problema relatado</small><p>${scan(o.descricao).h}</p><p class="mu">Aberta em ${dataHoraDemo(o.data,'08:00')} · Solicitante: ${esc(o.solicitante)}</p>${abertura.length?`<h4>Fotos da abertura</h4>${galeria(abertura)}`:''}</section>
+ ${r?`<section class="detail-block resolved"><small>Correção registrada</small><p>${scan(r.descricao).h}</p><p class="mu">${dataHoraDemo(r.data,'17:00')} · ${esc(r.mecanico_nome)} · ${fk(r.km)}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${resposta.length?`<h4>Fotos da correção</h4>${galeria(resposta)}`:''}</section>`:o.status==='aberta'?'<p class="mu">Esta OS ainda aguarda correção.</p>':''}
  </div>`)
 }
 function detalheRevisao(r){
@@ -772,8 +772,8 @@ function detalheRevisao(r){
  const chavesFoto=a=>a.id||a.caminho||a.url;
  const fotosCorrecao=[...new Map([...fotosRev,...fotosResposta].map(a=>[chavesFoto(a),a])).values()];
  modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${o?'CORREÇÃO DE ORDEM DE SERVIÇO':'REGISTRO DE REVISÃO'}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
- ${o?`<section class="detail-block"><small>Problema informado na OS · ${dataHora(o.data)}</small><p>${scan(o.descricao).h}</p>${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:''}</section>`:''}
- <section class="detail-block resolved"><small>${o?'O que foi feito para corrigir':'Descrição da revisão'}</small><p>${scan(r.descricao).h}</p><p class="mu">${dataHora(r.data)} · ${esc(r.mecanico_nome)} · ${fk(r.km)}${r.custo?' · '+fm(r.custo):''}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${r.pecas?`<p><b>Peças:</b> ${esc(r.pecas)}</p>`:''}${fotosCorrecao.length?`<h4>Fotos da correção</h4>${galeria(fotosCorrecao)}`:''}</section></div>`)
+ ${o?`<section class="detail-block"><small>Problema informado na OS · ${dataHoraDemo(o.data,'08:00')}</small><p>${scan(o.descricao).h}</p>${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:''}</section>`:''}
+ <section class="detail-block resolved"><small>${o?'O que foi feito para corrigir':'Descrição da revisão'}</small><p>${scan(r.descricao).h}</p><p class="mu">${dataHoraDemo(r.data,'17:00')} · ${esc(r.mecanico_nome)} · ${fk(r.km)}${r.custo?' · '+fm(r.custo):''}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${r.pecas?`<p><b>Peças:</b> ${esc(r.pecas)}</p>`:''}${fotosCorrecao.length?`<h4>Fotos da correção</h4>${galeria(fotosCorrecao)}`:''}</section></div>`)
 }
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
 function veiDet(){
