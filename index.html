@@ -518,7 +518,7 @@ document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|r
 
 /* ---------- detector de placas YOLOX (local no navegador) ---------- */
 let omegaPlateSession=null,omegaPlateSessionLoading=null,omegaOrtLoading=null;
-const PLATE_MODEL_URL='https://huggingface.co/faisalthaheem/open-lpr-models/resolve/main/plate_yolox_tiny_640.onnx';
+const PLATE_MODEL_URL='https://huggingface.co/faisalthaheem/open-lpr-models/resolve/detector-2026.10.1/onnx/plate_yolox_tiny_640.onnx';
 const ORT_VERSION='1.20.1';
 function loadPlateOrt(){
  if(window.ort)return Promise.resolve(window.ort);
