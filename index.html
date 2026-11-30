@@ -262,6 +262,7 @@ async function run(o){
   if(b){const r=await sb.storage.from(BUCKET).upload(o.row.caminho,b,{contentType:'image/jpeg',upsert:true});if(r.error)throw r.error}}
  const r=o.op==='del'?await sb.from(o.t).delete().eq('id',o.id):await sb.from(o.t).upsert(o.row);if(r.error)throw r.error}
 async function sync(manual){
+ if(P.role==='motorista')return false;
  if(busy)return false;let queueDone=false;busy=true;paint();
  try{
   if(!sb||!P.user)throw new Error('Supabase não configurado ou sem login');
@@ -292,6 +293,7 @@ const plate=(p,c)=>`<span class="pl ${c||''}"><i>BRASIL</i><b>${esc(p)}</b></spa
 let dbold=false;
 let adminUsersCache=[];
 let adminUsersError='';
+let motoristasInfo=null;
 const DBERR=['PGRST204','PGRST205','42703','42P01','23502'];
 const typing=()=>{const a=document.activeElement;return!!(a&&a.closest&&a.closest('#main')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))};
 const HH=()=>view.h||(view.h={q:'',t:'',a:'',n:10});
@@ -404,6 +406,9 @@ const X={
  close:()=>{pend=null;D.close()},sync:()=>sync(true),
  novoUsuario:()=>{if(P.admin)formNovoUsuario()},
  atualizarUsuarios:()=>carregarUsuarios(),
+ motoristasStatus:async()=>{if(!P.admin)return;await carregarMotoristasStatus();renderMain(false)},
+ motoristasSetup:async()=>{if(!P.admin)return;const {data,error}=await sb.functions.invoke('motoristas-admin',{body:{action:'setup'}});if(error||!data?.success){toast(data?.error||'Falha ao criar acesso motorista.');return}motoristasInfo={exists:true,active:true,password:data.password,expires_at:data.expires_at};toast('Acesso de motoristas criado. Copie a senha no painel.');renderMain(false)},
+ motoristasRotacionar:async()=>{if(!P.admin||!confirm('Gerar uma nova senha agora? A senha atual deixará de funcionar.'))return;const {data,error}=await sb.functions.invoke('motoristas-admin',{body:{action:'rotate_now'}});if(error||!data?.success){toast(data?.error||'Falha ao renovar senha.');return}motoristasInfo={exists:true,active:true,password:data.password,expires_at:data.expires_at};toast('Senha renovada. Entregue a nova senha aos motoristas.');renderMain(false)},
  resetUsuario:id=>{if(P.admin)formResetUsuario(id)},
  alternarUsuario:async(id,b)=>{if(!P.admin)return;const active=b.dataset.active==='true';if(id===P.user&&!active)return toast('Você não pode desativar sua própria conta.');if(!confirm((active?'Reativar':'Desativar')+' este acesso? O histórico será preservado.'))return;const {error}=await sb.functions.invoke('gerenciar-usuarios',{body:{action:'set_active',user_id:id,active}});if(error){toast('Não foi possível alterar a conta. Verifique a implantação da função.');return}await carregarUsuarios();toast(active?'Conta reativada':'Conta desativada')},
  setCat:p=>{const[i,c]=p.split('|');gate(()=>{const r=S.revisoes.find(x=>x.id===i);if(r){put('revisoes',{...r,categoria:c});renderMain(false);toast('Categoria registrada')}})},
@@ -420,9 +425,9 @@ const X={
   modal(`<img class="big" data-a="close" src="${esc(fsrc(a))}" alt="${esc(a.legenda||'Foto anexada')}">${a.legenda?`<p style="margin:10px 0 0">${esc(a.legenda)}</p>`:''}<div class="ac" style="align-items:center">${g.length>1?`<span class="mu" style="margin-right:auto">${k+1} de ${g.length}</span>`:''}${nv(-1,'Anterior')}${nv(1,'Próxima')}<button class="btn" data-a="close">Fechar</button></div>`)},
 
  rmFoto:id=>{const i=stage.findIndex(s=>s.id===id);if(i<0)return;URL.revokeObjectURL(stage[i].url);stage.splice(i,1);const r=document.querySelector(`[data-row="${id}"]`);if(r)r.remove()},
- go:t=>{const f=()=>{if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
+ go:t=>{const f=()=>{if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');if(P.role==='motorista'&&!['vei','os','rev'].includes(t))return toast('Acesso restrito.');view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
  abrir:id=>{view.id=id||null;view.h=null;view.ex={};renderMain(true);scrollTo(0,0)},
- sair:async()=>{signedFotoUrls={};signedFotoExp={};P={user:null,mec:false,admin:false,username:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app();try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){toast('A tela foi encerrada, mas não foi possível confirmar a saída no servidor. Verifique a conexão.')}},
+ sair:async()=>{signedFotoUrls={};signedFotoExp={};P={user:null,mec:false,admin:false,username:null,role:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app();try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){toast('A tela foi encerrada, mas não foi possível confirmar a saída no servidor. Verifique a conexão.')}},
  novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaRev:id=>gate(()=>formRev(id)),novaOS:id=>formOS(id),
  resolver:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(o)formRev(o.veiculo_id,o)}),
  editarOS:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o||!podeEditarOS(o))return toast('Você não tem permissão para editar esta OS.');formEditarOS(o)}),
@@ -449,10 +454,11 @@ const F={
   const r=await sb.auth.signInWithPassword({email:username+'@usuarios.omega.invalid',password:f.pw.value});
   if(r.error){lerr=r.error.status?'Usuário ou senha incorretos.':'Não foi possível conectar ao servidor.';app();return}
   const uid=r.data.user.id;
-  const a=await sb.from('omega_acessos').select('user_id,mecanico_id,usuario,ativo,pode_gerenciar_usuarios').eq('user_id',uid).maybeSingle();
+  const a=await sb.from('omega_acessos').select('user_id,mecanico_id,usuario,ativo,pode_gerenciar_usuarios,tipo_perfil').eq('user_id',uid).maybeSingle();
   if(a.error||!a.data||!a.data.ativo){await sb.auth.signOut({scope:'local'});lerr='Esta conta não está autorizada ou foi desativada. Procure o administrador.';app();return}
-  P={user:uid,username:a.data.usuario,mec:true,admin:!!a.data.pode_gerenciar_usuarios};
-  loadUserCache(uid);S.me=a.data.mecanico_id;save();lerr='';app();await sync();splash()},
+  P={user:uid,username:a.data.usuario,mec:a.data.tipo_perfil!=='motorista',admin:!!a.data.pode_gerenciar_usuarios,role:a.data.tipo_perfil||'mecanico'};
+  lerr='';if(P.role==='motorista'){S=seed();const {data,error}=await sb.functions.invoke('motoristas-dados',{body:{}});if(error||!data){await sb.auth.signOut({scope:'local'});P={user:null,mec:false,admin:false,username:null,role:null};lerr=data?.error||'Não foi possível carregar os dados de motorista.';app();return}S.veiculos=data.veiculos||[];S.ordens_servico=data.ordens_servico||[];S.revisoes=data.revisoes||[];online=true;app();return}
+  loadUserCache(uid);S.me=a.data.mecanico_id;save();app();await sync();splash()},
  vei:f=>{const id=f.id.value,p=f.placa.value.toUpperCase().replace(/[^A-Z0-9]/g,''),c=f.chassi.value.toUpperCase().trim(),er=m=>$('#ferr').textContent=m;
   if(!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(p))return er('Placa inválida. Use o formato ABC1D23 ou ABC1234.');
   if(S.veiculos.some(v=>v.placa===p&&v.id!==id))return er('Já existe um veículo com esta placa.');
@@ -553,20 +559,28 @@ function app(anim,em){
  A.innerHTML=`<header><div class="lg">${mark('',32)}Omega Service</div><div id="pill"></div><button class="hb" id="ins" data-a="instalar" ${ip?'':'hidden'}>Instalar</button><button class="hb" data-a="sair">Sair</button></header><div id="nav"></div><main id="main"></main>`;
  paint();paintHead();renderMain(true)}
 function paintHead(){const n=$('#nav');if(!n)return;
- const tabs=[['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
+ const tabs=P.role==='motorista'?[['vei','Veículos'],['os','Ordens'],['rev','Revisões']]:[['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
  n.innerHTML=`<nav>${tabs.map(t=>`<button ${view.tab===t[0]?'aria-current="page"':''} data-a="go" data-p="${t[0]}">${t[1]}</button>`).join('')}</nav>`
 }
 function usuariosView(){
  if(!P.admin)return '<p class="mu">Acesso restrito ao administrador.</p>';
  return `<div class="bar"><div><h2 style="margin:0">Contas de acesso</h2><p class="mu" style="margin:4px 0 0">Crie e gerencie os acessos da equipe.</p></div><button class="btn pri" data-a="novoUsuario">Novo funcionário</button></div>
+ <div class="card" style="margin:12px 0;border:1px solid var(--line)"><h3 style="margin-top:0">Acesso compartilhado dos motoristas</h3>${motoristasInfo?.exists?`<p class="mu">Usuário: <b>motoristas</b> · ${motoristasInfo.active?'Ativo':'Desativado'}</p><label>Senha atual<input readonly value="${esc(motoristasInfo.password||'Não disponível')}" autocomplete="off"></label><p class="mu">Válida até ${motoristasInfo.expires_at?new Date(motoristasInfo.expires_at).toLocaleString('pt-BR'):'—'}. Renovação automática a cada 7 dias.</p><button class="btn" data-a="motoristasStatus">Atualizar senha exibida</button> <button class="btn pri" data-a="motoristasRotacionar">Gerar nova senha agora</button>`:motoristasInfo?.error?`<p class="err">${esc(motoristasInfo.error)}</p><button class="btn" data-a="motoristasStatus">Tentar novamente</button>`:`<p class="mu">${motoristasInfo?'A conta ainda não foi criada.':'Carregando estado...'}</p><button class="btn pri" data-a="motoristasSetup">Criar acesso e gerar senha</button>`}</div>`
  ${adminUsersError?`<p class="err">${esc(adminUsersError)}</p>`:''}
  ${adminUsersCache.length?adminUsersCache.map(u=>`<div class="card" style="margin:10px 0"><div class="hd" style="justify-content:space-between;align-items:center"><div><b>${esc(u.nome)}</b><p class="mu" style="margin:3px 0">@${esc(u.usuario)}</p></div><em class="bd b-${u.ativo?'ok':'er'}">${u.ativo?'Ativo':'Desativado'}</em></div><div class="ac" style="margin-top:10px"><button class="btn sm" data-a="resetUsuario" data-p="${u.user_id}">Redefinir senha</button><button class="btn sm ${u.ativo?'dg':'pri'}" data-a="alternarUsuario" data-p="${u.user_id}" data-active="${u.ativo?'false':'true'}">${u.ativo?'Desativar':'Reativar'}</button></div></div>`).join(''):'<p class="mu">Nenhum funcionário cadastrado ou lista ainda não carregada.</p>'}
  <button class="btn" data-a="atualizarUsuarios">Atualizar lista</button><p class="mu" style="font-size:13px;margin-top:12px">Desativar impede novos acessos; não apaga o histórico.</p>`;
 }
 function formNovoUsuario(){modal(`<form data-f="novoUsuario"><h3>Novo funcionário</h3><p class="mu">Não é necessário e-mail pessoal.</p><label>Nome completo<input name="nome" required minlength="2" maxlength="100"></label><label>Nome de usuário<input name="usuario" required minlength="3" maxlength="30" autocapitalize="none" spellcheck="false" placeholder="ex.: joao.silva"></label><label>Senha inicial<input name="senha" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><p class="mu">A senha deve ter pelo menos 8 caracteres. Entregue-a ao funcionário em particular.</p><p class="err" id="ferr"></p><div class="ac"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Criar acesso</button></div></form>`)}
 function formResetUsuario(id){const u=adminUsersCache.find(x=>x.user_id===id);if(!u)return;modal(`<form data-f="resetUsuario"><input type="hidden" name="id" value="${esc(id)}"><h3>Redefinir senha</h3><p class="mu">Funcionário: <b>${esc(u.nome)}</b> (@${esc(u.usuario)})</p><label>Nova senha<input name="senha" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><p class="err" id="ferr"></p><div class="ac"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar senha</button></div></form>`)}
-async function carregarUsuarios(){if(!P.admin)return;adminUsersError='';const {data,error}=await sb.functions.invoke('gerenciar-usuarios',{body:{action:'list'}});if(error){adminUsersError='Não foi possível carregar usuários. A função ainda pode não estar implantada.'}else{adminUsersCache=data.users||[]}renderMain(false)}
+async function carregarUsuarios(){if(!P.admin)return;adminUsersError='';const {data,error}=await sb.functions.invoke('gerenciar-usuarios',{body:{action:'list'}});if(error){adminUsersError='Não foi possível carregar usuários. A função ainda pode não estar implantada.'}else{adminUsersCache=data.users||[]}await carregarMotoristasStatus();renderMain(false)}
+async function carregarMotoristasStatus(){if(!P.admin)return;const {data,error}=await sb.functions.invoke('motoristas-admin',{body:{action:'status'}});motoristasInfo=error?{error:'Não foi possível consultar a senha.'}:data;}
+function motoristasView(){
+ if(view.tab==='vei')return `<h2>Frota de veículos</h2><p class="mu">Consulta de todos os veículos cadastrados.</p>${S.veiculos.map(v=>`<div class="card" style="margin:10px 0"><div class="hd" style="justify-content:space-between"><b>${esc(v.placa)}</b><em class="bd b-ok">${esc(v.setor||'Frota')}</em></div><h3 style="margin:8px 0 4px">${esc(v.marca)} ${esc(v.modelo)}</h3><p class="mu">Ano ${esc(v.ano||'—')} · ${esc(v.cor||'—')} · ${fk(v.km)}</p>${v.prox_km||v.prox_data?`<p class="mu">Próxima revisão: ${v.prox_km?fk(v.prox_km):''} ${v.prox_data?'· '+fd(v.prox_data):''}</p>`:''}</div>`).join('')||'<p class="mu">Nenhum veículo cadastrado.</p>'}`;
+ if(view.tab==='os'){const L=[...S.ordens_servico].sort((a,b)=>String(b.data).localeCompare(String(a.data)));return `<h2>Ordens de serviço</h2><p class="mu">Consulta de ordens abertas e resolvidas.</p>${L.map(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return `<div class="card" style="margin:10px 0"><div class="hd" style="justify-content:space-between"><b>${esc(v?.placa||'Veículo')}</b><em class="bd b-${o.status==='aberta'?'wn':'ok'}">${o.status==='aberta'?'Aberta':'Resolvida'}</em></div><p class="mu">${fd(o.data)} · ${o.prioridade==='urgente'?'Urgente':'Normal'} · ${esc(o.solicitante||'')}</p><p>${scan(o.descricao).h}</p>${o.resolvida_em?`<p class="mu">Resolvida em ${fd(o.resolvida_em)}</p>`:''}</div>`}).join('')||'<p class="mu">Nenhuma OS cadastrada.</p>'}`}
+ return `<h2>Histórico de revisões</h2><p class="mu">Custos e informações administrativas não são exibidos.</p>${[...S.revisoes].sort((a,b)=>String(b.data).localeCompare(String(a.data))).map(r=>{const v=S.veiculos.find(x=>x.id===r.veiculo_id);return `<div class="card" style="margin:10px 0"><div class="hd" style="justify-content:space-between"><b>${esc(v?.placa||'Veículo')}</b><em class="bd b-${r.tipo==='preventiva'?'ok':'wn'}">${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</em></div><p class="mu">${fd(r.data)} · ${fk(r.km)}</p><p>${scan(r.descricao).h}</p>${r.pecas?`<p class="mu">Peças: ${esc(r.pecas)}</p>`:''}${r.prox_km||r.prox_data?`<p class="mu">Próxima revisão: ${r.prox_km?fk(r.prox_km):''} ${r.prox_data?'· '+fd(r.prox_data):''}</p>`:''}</div>`}).join('')||'<p class="mu">Nenhuma revisão cadastrada.</p>'}`;
+}
 function renderMain(anim){const M=$('#main');if(!M)return;M.className=anim?'in':'';
+ if(P.role==='motorista'){M.innerHTML=motoristasView();return}
  M.innerHTML=view.tab==='vei'?(view.id?veiDet():veiLista()):view.tab==='os'?osLista():view.tab==='pn'?painel():view.tab==='usuarios'?usuariosView():equipe()}
 
 function match(v,q){const t=[v.placa,v.chassi,v.marca,v.modelo,v.ano,v.cor,v.setor].join(' ');return norm(t).includes(norm(q))||(flat(q)&&flat(t).includes(flat(q)))}
@@ -627,9 +641,9 @@ function equipe(){
 load();
 app();
 (async()=>{if(!sb)return;const {data}=await sb.auth.getSession();const ses=data&&data.session;if(!ses)return;
- const a=await sb.from('omega_acessos').select('user_id,mecanico_id,usuario,ativo,pode_gerenciar_usuarios').eq('user_id',ses.user.id).maybeSingle();
+ const a=await sb.from('omega_acessos').select('user_id,mecanico_id,usuario,ativo,pode_gerenciar_usuarios,tipo_perfil').eq('user_id',ses.user.id).maybeSingle();
  if(a.error||!a.data||!a.data.ativo){await sb.auth.signOut({scope:'local'});return}
- P={user:ses.user.id,username:a.data.usuario,mec:true,admin:!!a.data.pode_gerenciar_usuarios};loadUserCache(P.user);S.me=a.data.mecanico_id;save();app();await sync();hidratar();
+ P={user:ses.user.id,username:a.data.usuario,mec:a.data.tipo_perfil!=='motorista',admin:!!a.data.pode_gerenciar_usuarios,role:a.data.tipo_perfil||'mecanico'};if(P.role==='motorista'){S=seed();const {data,error}=await sb.functions.invoke('motoristas-dados',{body:{}});if(error||!data){await sb.auth.signOut({scope:'local'});P={user:null,mec:false,admin:false,username:null,role:null};return}S.veiculos=data.veiculos||[];S.ordens_servico=data.ordens_servico||[];S.revisoes=data.revisoes||[];online=true;app();return}loadUserCache(P.user);S.me=a.data.mecanico_id;save();app();await sync();hidratar();
 })();
 splash();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
