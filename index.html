@@ -559,6 +559,11 @@ function plateCandidates(lines){
    if(!prev||corrections<prev.corrections)all.set(key,{plate:v,corrections,source:text.trim(),line:index+1,kind});
   };
   add(cleaned,0,'literal');
+  // Hipótese restrita: o primeiro caractere pode ser Q quando o OCR confunde Q com 1/I.
+  // Mantemos como alternativa inferida (nunca leitura literal nem preenchimento automático).
+  if(/^[1I][A-Z]{2}[0-9]{4}$/.test(cleaned)){
+   add('Q'+cleaned.slice(1),2,'ambiguous-initial');
+  }
   let old=cleaned.slice(0,3).split('').map(c=>letterMap[c]||c).join('');
   old+=cleaned.slice(3).split('').map(c=>digitMap[c]||c).join('');
   add(old,1,'corrected');
