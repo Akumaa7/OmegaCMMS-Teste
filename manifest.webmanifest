@@ -1,5 +1,5 @@
 {
-  "id": "./",
+  "id": "./omega-service.html",
   "name": "Omega Service, histórico de revisões",
   "short_name": "Omega Service",
   "description": "Histórico de revisões e ordens de serviço da frota.",
@@ -10,11 +10,8 @@
   "background_color": "#a50b27",
   "theme_color": "#a50b27",
   "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
