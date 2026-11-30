@@ -583,7 +583,7 @@ async function detectPlateRegions(file){
  const crops=best.map((b,i)=>{
   const px=(b.x2-b.x1)*.10,py=(b.y2-b.y1)*.18,left=Math.max(0,Math.floor(b.x1-px)),top=Math.max(0,Math.floor(b.y1-py)),right=Math.min(W,Math.ceil(b.x2+px)),bottom=Math.min(H,Math.ceil(b.y2+py));
   const c=document.createElement('canvas'),cw=right-left,ch=bottom-top,m=Math.min(4,Math.max(2,1200/cw));
-  c.width=Math.round(cw*m);c.height=Math.round(ch*m);c.getContext('2d').drawImage(canvas,left/ W*S,top/H*S,c.width,c.height);
+  c.width=Math.round(cw*m);c.height=Math.round(ch*m);c.getContext('2d').drawImage(canvas,padX+left*scale,padY+top*scale,(right-left)*scale,(bottom-top)*scale,0,0,c.width,c.height);
   return {canvas:c,variant:'Placa localizada '+(i+1)+' · '+Math.round(b.score*100)+'%',score:b.score};
  });
  return {crops,boxes:best.map(b=>({score:Math.round(b.score*100),x:Math.round(b.x1),y:Math.round(b.y1),w:Math.round(b.x2-b.x1),h:Math.round(b.y2-b.y1)})),elapsed:Date.now()-started};
