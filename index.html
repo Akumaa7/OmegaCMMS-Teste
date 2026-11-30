@@ -215,6 +215,17 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .history-expanded{padding:12px 14px;background:var(--bg);border:1px solid var(--ln);border-top:0;border-radius:0 0 12px 12px;margin-top:-7px}
 .history-expanded>p{margin:7px 0}
 @media(max-width:560px){.vehicle-identity{grid-template-columns:minmax(0,1fr);gap:12px}.vehicle-plate-large{justify-content:flex-start}.vehicle-heading h2{font-size:25px}.vehicle-hero{padding:14px}.history-top{gap:6px}.history-toggle{margin-left:auto}}
+
+/* O histórico e o fluxo são cartões independentes, sem eixo de linha do tempo */
+.tl{border:0;padding:0;margin:10px 0 0;animation:none}
+.tl>li{padding:0;margin:0 0 10px;animation:none}
+.tl>li::before{display:none}
+.fx{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0 0}
+.fx li{position:relative;display:block;padding:12px 12px 12px 42px;margin:0;background:var(--bg);border:1px solid var(--ln);border-radius:10px;min-height:48px}
+.fx li::before{display:none}
+.fx i{left:11px;top:12px;width:22px;height:22px;font-size:10px}
+.fx li .rd{display:block;margin-top:5px;white-space:normal}
+.fx li.gp{padding:9px 12px;border:1px dashed color-mix(in srgb,var(--er) 45%,var(--ln));border-radius:9px;background:var(--erb);font-size:13px}
 </style>
 </head>
 <body>
