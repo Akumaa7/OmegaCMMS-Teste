@@ -95,6 +95,7 @@ dialog h3{font-size:24px;margin-bottom:4px}dialog .btn.blk{width:100%;margin-bot
 .login h1{font-size:42px}.login form{margin-top:14px}.login .btn{width:100%;margin-top:10px}.login label{text-align:left}
 #t{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);background:#1c1f24;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;z-index:20;transition:all .35s cubic-bezier(.2,.8,.2,1)}
 #t.show{opacity:1;transform:translate(-50%,0)}
+.ocr-status{font-size:13px;color:var(--mu)}#ocr-plate-button{margin-top:-3px;margin-bottom:4px}#ocr-plate-button:disabled{opacity:.55;pointer-events:none}
 .ib{position:relative;flex:none;width:38px;height:38px;display:grid;place-items:center;margin:0 auto 0 0;padding:0;border-radius:10px;color:var(--mu);cursor:pointer;transition:color .2s,background .2s,opacity .2s}
 .ib:hover{background:var(--bg);color:var(--ink)}.ib:has(input:focus-visible){outline:3px solid #f5b700;outline-offset:2px}.ib.busy{opacity:.45;pointer-events:none}
 .ib input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:0}
@@ -402,6 +403,7 @@ function painel(){
 /* ---------- ações (clique) e formulários (submit) ---------- */
 const X={
  close:()=>{pend=null;D.close()},sync:()=>sync(true),
+ ocrPlaca:()=>{const i=$('#ocr-placa-file');if(i)i.click()},
  novoUsuario:()=>{if(P.admin)formNovoUsuario()},
  atualizarUsuarios:()=>carregarUsuarios(),
  resetUsuario:id=>{if(P.admin)formResetUsuario(id)},
@@ -491,6 +493,7 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){view.q=e.target.valu
 document.addEventListener('input',e=>{if(e.target.id!=='os-vehicle-search')return;const f=e.target.form,s=f&&f.elements.vid;if(!s)return;const q=e.target.value,sel=s.value,L=[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).filter(v=>!q||match(v,q));s.innerHTML=L.length?L.map(v=>`<option value="${v.id}">${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join(''):'<option value="" disabled selected>Nenhum veículo encontrado</option>';if(L.some(v=>v.id===sel))s.value=sel;else if(L.length)s.selectedIndex=0});
 document.addEventListener('input',e=>{const l=e.target.dataset&&e.target.dataset.leg;if(l){const s=stage.find(x=>x.id===l);if(s)s.legenda=e.target.value}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.leg){e.preventDefault();e.target.blur()}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='ocr-placa-file')handlePlatePhoto(e.target)});
 document.addEventListener('change',async e=>{const i=e.target;if(!i.matches||!i.matches('input[data-fotos]'))return;
  const L=[...i.files],g=gen;i.value='';if(!L.length)return;const m=$('#ferr');if(m)m.textContent='';prep++;paintBusy();
  for(const f of L){if(g!==gen)return;let b;
@@ -509,9 +512,114 @@ document.addEventListener('input',e=>{const t=e.target,f=t.form;if(!f||t.name!==
  if(!f.dataset.man&&c.length&&f.cat.value!==c[0]){const r=f.querySelector(`input[name=cat][value="${c[0]}"]`);if(r){r.checked=true;rbox(f)}}});
 document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km'].includes(t.name))rbox(f)});
 
+
+/* ---------- leitura assistida de placas (OCR local) ---------- */
+let omegaOcrWorker=null,omegaOcrLoading=null;
+const OCR_SCRIPT='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+function loadOcrLibrary(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(omegaOcrLoading)return omegaOcrLoading;
+ omegaOcrLoading=new Promise((resolve,reject)=>{
+  const old=document.querySelector('script[data-omega-ocr]');
+  if(old){old.addEventListener('load',()=>window.Tesseract?resolve(window.Tesseract):reject(new Error('Biblioteca OCR indisponível.')),{once:true});old.addEventListener('error',()=>reject(new Error('Não foi possível carregar o OCR.')),{once:true});return}
+  const sc=document.createElement('script');sc.src=OCR_SCRIPT;sc.async=true;sc.dataset.omegaOcr='1';
+  sc.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error('Biblioteca OCR indisponível.'));
+  sc.onerror=()=>reject(new Error('Falha ao baixar o OCR. Verifique a conexão e tente novamente.'));
+  document.head.appendChild(sc);
+ }).catch(e=>{omegaOcrLoading=null;throw e});
+ return omegaOcrLoading;
+}
+async function getOcrWorker(onProgress){
+ if(omegaOcrWorker)return omegaOcrWorker;
+ const T=await loadOcrLibrary();
+ omegaOcrWorker=await T.createWorker('eng',1,{
+  logger:m=>{if(m.status==='recognizing text'&&onProgress)onProgress(Math.round((m.progress||0)*100))},
+  workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+  corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+  langPath:'https://tessdata.projectnaptha.com/4.0.0'
+ });
+ await omegaOcrWorker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',tessedit_pageseg_mode:'7'});
+ return omegaOcrWorker;
+}
+function plateCandidates(raw){
+ const cleaned=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const chunks=[];for(let i=0;i<=cleaned.length-7;i++)chunks.push(cleaned.slice(i,i+7));
+ const all=new Map();
+ const letterMap={'0':'O','1':'I','2':'Z','5':'S','8':'B'};
+ const digitMap={O:'0',Q:'0',D:'0',I:'1',L:'1',Z:'2',S:'5',B:'8',G:'6'};
+ for(const chunk of chunks){
+  const direct=chunk.replace(/[^A-Z0-9]/g,'');
+  const add=(v,kind)=>{if(/^[A-Z]{3}[0-9]{4}$/.test(v)||/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(v)){const corrections=kind==='direct'?0:kind,prev=all.get(v);if(!prev||corrections<prev.corrections)all.set(v,{plate:v,corrections,source:chunk})}};
+  add(direct,'direct');
+  let old=direct.slice(0,3).split('').map(c=>letterMap[c]||c).join('');
+  old+=direct.slice(3).split('').map(c=>digitMap[c]||c).join('');
+  add(old,1);
+  let merc=direct.slice(0,3).split('').map(c=>letterMap[c]||c).join('');
+  merc+=(digitMap[direct[3]]||direct[3]);
+  merc+=(letterMap[direct[4]]||direct[4]);
+  merc+=direct.slice(5).split('').map(c=>digitMap[c]||c).join('');
+  add(merc,1);
+ }
+ return [...all.values()];
+}
+async function preparePlateCanvases(file){
+ let bitmap;
+ if(window.createImageBitmap)bitmap=await createImageBitmap(file);
+ else bitmap=await new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);resolve(im)};im.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Não foi possível abrir a fotografia.'))};im.src=u});
+ const scale=Math.min(2.5,1800/Math.max(bitmap.width,bitmap.height));
+ const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));
+ const base=document.createElement('canvas');base.width=w;base.height=h;
+ const ctx=base.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,w,h);
+ if(bitmap.close)bitmap.close();
+ const im=ctx.getImageData(0,0,w,h),d=im.data,hist=new Uint32Array(256);
+ for(let i=0;i<d.length;i+=4){const y=Math.max(0,Math.min(255,Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2])));hist[y]++;d[i]=d[i+1]=d[i+2]=y}
+ let total=w*h,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+ let sumB=0,wB=0,max=-1,threshold=145;
+ for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=total-wB;if(!wF)break;sumB+=i*hist[i];const between=wB*wF*Math.pow(sumB/wB-(sum-sumB)/wF,2);if(between>max){max=between;threshold=i}}
+ const contrast=document.createElement('canvas');contrast.width=w;contrast.height=h;
+ const cctx=contrast.getContext('2d');const cd=cctx.createImageData(w,h);
+ for(let i=0;i<d.length;i+=4){const y=Math.max(0,Math.min(255,(d[i]-128)*1.55+128));cd.data[i]=cd.data[i+1]=cd.data[i+2]=y;cd.data[i+3]=255}
+ cctx.putImageData(cd,0,0);
+ const binary=document.createElement('canvas');binary.width=w;binary.height=h;
+ const bctx=binary.getContext('2d'),bd=bctx.createImageData(w,h);
+ for(let i=0;i<d.length;i+=4){const y=d[i]>threshold?255:0;bd.data[i]=bd.data[i+1]=bd.data[i+2]=y;bd.data[i+3]=255}
+ bctx.putImageData(bd,0,0);
+ return [contrast,binary];
+}
+async function readPlatePhoto(file){
+ if(!file||!file.type.startsWith('image/'))throw new Error('Escolha uma fotografia válida.');
+ if(file.size>18*1024*1024)throw new Error('A fotografia precisa ter menos de 18 MB.');
+ const canvases=await preparePlateCanvases(file),worker=await getOcrWorker(p=>{
+  const el=$('#ocr-status');if(el)el.textContent='Reconhecendo caracteres… '+p+'%';
+ });
+ const found=[];
+ for(let i=0;i<canvases.length;i++){
+  const result=await worker.recognize(canvases[i]);
+  const candidates=plateCandidates(result.data.text);
+  candidates.forEach(c=>found.push({...c,confidence:Number(result.data.confidence)||0}));
+ }
+ found.sort((a,b)=>a.corrections-b.corrections||b.confidence-a.confidence);
+ const unique=[...new Map(found.map(x=>[x.plate,x])).values()];
+ return {best:unique[0]||null,alternatives:unique,raw:unique.length?'': 'Não foi possível identificar uma placa válida.'};
+}
+async function handlePlatePhoto(input){
+ const file=input.files&&input.files[0];input.value='';if(!file)return;
+ const status=$('#ocr-status'),form=$('#dlg form[data-f="vei"]'),field=form&&form.elements.placa,button=$('#ocr-plate-button');
+ if(!form||!field)return;
+ if(button)button.disabled=true;if(status)status.textContent='Preparando fotografia…';
+ try{
+  const result=await readPlatePhoto(file);
+  if(!result.best){if(status)status.textContent='Não consegui reconhecer uma placa válida. Tente outra foto ou digite manualmente.';return}
+  field.value=result.best.plate;field.dispatchEvent(new Event('input',{bubbles:true}));
+  field.focus();
+  if(status)status.textContent='Leitura sugerida: '+result.best.plate+'. Confira todos os caracteres antes de salvar.'+(result.best.corrections?' Alguns caracteres foram ajustados automaticamente.':'');
+ }catch(e){if(status)status.textContent=e&&e.message?e.message:'Erro ao processar a fotografia. Digite a placa manualmente.'}
+ finally{if(button)button.disabled=false}
+}
+
 /* ---------- formulários ---------- */
 function formVei(v){v=v||{};const g=k=>esc(v[k]==null?'':v[k]);modal(`<form data-f="vei"><input type="hidden" name="id" value="${g('id')}"><h3>${v.id?'Editar veículo':'Novo veículo'}</h3><p class="mu">A placa é o principal identificador na busca.</p>
- <div class="g2"><label>Placa<input name="placa" required maxlength="8" placeholder="ABC1D23" value="${g('placa')}" style="text-transform:uppercase"></label><label>Chassi (17 caracteres)<input name="chassi" maxlength="17" value="${g('chassi')}" style="text-transform:uppercase"></label></div>
+ <div class="g2"><div><label>Placa<input name="placa" required maxlength="8" placeholder="ABC1D23" value="${g('placa')}" style="text-transform:uppercase"></label><button type="button" class="btn sm" id="ocr-plate-button" data-a="ocrPlaca">Fotografar placa</button><input id="ocr-placa-file" type="file" accept="image/*" capture="environment" hidden><p class="mu" id="ocr-status" aria-live="polite" style="font-size:13px;margin:6px 0 0">A leitura é uma sugestão. Confira a placa antes de salvar.</p></div><label>Chassi (17 caracteres)<input name="chassi" maxlength="17" value="${g('chassi')}" style="text-transform:uppercase"></label></div>
  <div class="g2"><label>Marca<input name="marca" required value="${g('marca')}"></label><label>Modelo<input name="modelo" required value="${g('modelo')}"></label></div>
  <div class="g2"><label>Ano<input name="ano" type="number" min="1980" max="2100" required value="${g('ano')}"></label><label>Cor<input name="cor" required value="${g('cor')}"></label></div>
  <div class="g2"><label>Km atual<input name="km" type="number" min="0" required value="${g('km')}"></label><label>Setor ou identificação<input name="setor" value="${g('setor')}"></label></div>
