@@ -403,6 +403,7 @@ function painel(){
 /* ---------- ações (clique) e formulários (submit) ---------- */
 const X={
  close:()=>{pend=null;D.close()},sync:()=>sync(true),
+ selectPlate:id=>{const form=$('#dlg form[data-f="vei"]'),field=form&&form.elements.placa,status=$('#ocr-status');if(!field||!/^[A-Z0-9]{7}$/.test(String(id||'')))return;field.value=id;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();if(status)status.textContent='Sugestão selecionada: '+id+'. Confira a placa antes de salvar.';},
  ocrPlaca:()=>{const i=$('#ocr-placa-file');if(i)i.click()},
  ocrGaleria:()=>{const i=$('#ocr-gallery-file');if(i)i.click()},
  novoUsuario:()=>{if(P.admin)formNovoUsuario()},
@@ -680,11 +681,11 @@ async function handlePlatePhoto(input){
   if(result.best){
    field.value=result.best.plate;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();
    if(status)status.textContent='Leitura repetida: '+result.best.plate+'. Confira todos os caracteres antes de salvar. A leitura apareceu literalmente em '+result.best.hits+' tentativas.';
+  }else if(result.alternatives.length){
+   const options=result.alternatives.slice(0,5);
+   if(status)status.innerHTML='<span>Não preenchi automaticamente para evitar uma placa incorreta. Toque na leitura correta:</span><div class="hd" style="gap:6px;flex-wrap:wrap;margin-top:8px">'+options.map(x=>'<button type="button" class="btn sm" data-a="selectPlate" data-p="'+esc(x.plate)+'">'+esc(x.plate)+(x.hits>1?' · '+x.hits+'x':'')+'</button>').join('')+'</div><small class="mu" style="display:block;margin-top:6px">Confira os caracteres selecionados antes de salvar.</small>';
   }else{
-   const options=result.alternatives.slice(0,5).map(x=>x.plate+(x.hits>1?' ('+x.hits+'x)':'')).join(' · ');
-   if(status)status.textContent=options
-    ?'Não preenchi automaticamente para evitar uma placa incorreta. Possíveis leituras: '+options+'. Confira o diagnóstico e digite a correta.'
-    :'Não consegui identificar a placa. Abra “Ver diagnóstico do OCR” para conferir o que foi lido em cada tentativa.';
+   if(status)status.textContent='Não consegui identificar a placa. Abra “Ver diagnóstico do OCR” para conferir o que foi lido em cada tentativa.';
   }
  }catch(e){if(status)status.textContent=e&&e.message?e.message:'Erro ao processar a fotografia. Digite a placa manualmente.'}
  finally{buttons.forEach(b=>{if(b)b.disabled=false})}
