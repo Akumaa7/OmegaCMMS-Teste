@@ -567,7 +567,7 @@ async function detectPlateRegions(file){
  feeds[session.inputNames[0]]=tensor;
  const outputs=await session.run(feeds),out=outputs[session.outputNames[0]],dims=out.dims,data=out.data;
  let rows=0,cols=0,transposed=false;
- if(dims.length===3){if(dims[2]>=5){rows=dims[1];cols=dims[2]}else if(dims[1]>=5){rows=dims[2];cols=dims[1];transposed=true}}
+ if(dims.length===3&&dims[1]>=5&&dims[2]>=5){if(dims[1]<dims[2]){rows=dims[2];cols=dims[1];transposed=true}else{rows=dims[1];cols=dims[2]}}
  if(!rows||cols<5)throw new Error('Formato de saída do detector não reconhecido: '+dims.join('×'));
  const val=(r,c)=>transposed?data[c*rows+r]:data[r*cols+c],boxes=[];
  for(let i=0;i<rows;i++){
