@@ -758,7 +758,7 @@ function histList(i,na){
  sh.forEach((r,k)=>{const a=r.data.slice(0,4);if(a!==y){if(y)out+='</ul>';y=a;out+=`<div class="yr"><span>${a}</span><span>${L.filter(x=>x.data.slice(0,4)===a).length}</span></div><ul class="tl ${na?'na':''}">`}out+=revItem(r,!!ex[r.id],k)});
  return out+'</ul>'+(L.length>sh.length?`<button class="btn" style="width:100%" data-a="hMais">Mostrar mais ${Math.min(10,L.length-sh.length)} (restam ${L.length-sh.length})</button>`:'')}
 function dataHora(v){if(!v)return'—';const d=new Date(v);if(!Number.isNaN(d.getTime())&&String(v).includes('T'))return d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});return fd(v)}
-function dataHoraDemo(v,hora){if(!v)return'—';const d=new Date(String(v).slice(0,10)+'T'+hora+':00');return d.toLocaleDateString('pt-BR')+' '+hora+' <span class="mu" style="font-size:11px">(horário demonstrativo)</span>'}
+function dataHoraDemo(v,hora){if(!v)return'—';if(String(v).includes('T'))return dataHora(v);const d=new Date(String(v).slice(0,10)+'T'+hora+':00');return d.toLocaleDateString('pt-BR')+' '+hora+' <span class="mu" style="font-size:11px">(horário demonstrativo)</span>'}
 function detalheOS(o){
  const abertura=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura'),resposta=fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta'),r=S.revisoes.find(x=>x.os_id===o.id),v=S.veiculos.find(x=>x.id===o.veiculo_id);
  modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">ORDEM DE SERVIÇO</span><h3>${esc(v?.placa||'Veículo')} · ${o.status==='aberta'?'Pendente':'Resolvida'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
