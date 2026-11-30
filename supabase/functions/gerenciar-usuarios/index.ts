@@ -100,7 +100,8 @@ Deno.serve(async (req: Request) => {
   if (action === "list") {
     const { data: accessRows, error } = await admin
       .from("omega_acessos")
-      .select("user_id, mecanico_id, usuario, pode_gerenciar_usuarios, ativo, criado_em")
+      .select("user_id, mecanico_id, usuario, pode_gerenciar_usuarios, ativo, criado_em, tipo_perfil")
+      .neq("tipo_perfil", "motorista")
       .order("usuario");
     if (error) return json({ error: "Não foi possível listar os usuários." }, 500);
 
