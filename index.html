@@ -457,7 +457,7 @@ const lig=(r,o)=>{const q=(r&&r.retorno_resp&&r.retorno_resp!=='nsei')?r:(o||r);
 const osTags=o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id),nv=nivel(o.veiculo_id,catDe(o),o.data,o.status==='aberta'&&v?info(v).km:null,o.id),p=lig(null,o);
  return`<div class="hd" style="margin:8px 0 0">${tagsDe(o)}${ocBadge(nv)}${p?`<em class="bd lk">↩ Mesmo problema da revisão de ${fd(p.data)}</em>`:o.retorno_resp==='nsei'?'<em class="bd">Sem certeza se é problema repetido</em>':''}</div>`};
 function revExtra(r){const o=S.ordens_servico.find(x=>x.id===r.os_id),p=lig(r,o),c=catDe(r),nv=r.tipo==='corretiva'?nivel(r.veiculo_id,c,r.data,r.km,r.id):null;
- return`<div class="hd" style="margin:8px 0 0">${ocBadge(nv)}${p?`<em class="bd lk">↩ Mesmo problema da revisão de ${fd(p.data)}</em>`:''}${o?`<em class="bd">Resolveu a OS de ${fd(o.data)}</em>`:''}</div>`+(r.causa_raiz?`<p style="margin:8px 0 0"><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:'')+
+ return`<div class="hd" style="margin:8px 0 0">${ocBadge(nv)}${p?`<em class="bd lk">↩ Mesmo problema da revisão de ${fd(p.data)}</em>`:''}${o?`<em class="bd">Resolveu a OS de ${dataHoraDemo(o.data,'08:00')}</em>`:''}</div>`+(r.causa_raiz?`<p style="margin:8px 0 0"><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:'')+
  (cat(r.categoria)?'':`<p class="mu" style="margin:8px 0 0;font-size:14px">Confirmar categoria${c?' (sugerida pelo texto)':''}:</p><div class="hd" style="margin-top:4px">${S.categorias.map(k=>`<button type="button" class="cat ${k.id===c?'':'sug'}" style="--c:${esc(k.cor)}" data-a="setCat" data-p="${r.id}|${k.id}">${esc(k.nome)}</button>`).join('')}</div>`)}
 /* fluxo OS > revisão > OS > revisão, só dos problemas que voltaram */
 const ed=e=>e.o?e.o.data:e.r.data,epCat=e=>{const id=(e.r&&e.r.categoria)||(e.o&&e.o.categoria);return cat(id)?id:catDe(e.r||e.o)};
@@ -711,7 +711,7 @@ function motoristaVeiculo(){
  ${os.length?os.map(o=>`<article class="os ${o.status==='resolvida'?'rs':''}"><div class="hd" style="justify-content:space-between"><b>${dataHoraDemo(o.data,'08:00')}</b><em class="bd b-${o.status==='aberta'?'wn':'ok'}">${o.status==='aberta'?'Aberta':'Resolvida'}</em></div><p>${scan(o.descricao).h}</p>${o.prioridade==='urgente'?'<em class="bd b-er">Urgente</em>':''}${o.resolvida_em?`<p class="mu">Resolvida em ${dataHoraDemo(o.resolvida_em||o.data,'17:00')}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma ordem de serviço registrada.</p>'}
  </section>
  <div class="hd vehicle-history-heading"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${rev.length} registros</p></div></div>
- ${rev.length?rev.map(r=>`<article class="card"><div class="hd" style="justify-content:space-between"><em class="bd b-${r.tipo==='preventiva'?'ok':'wn'}">${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</em><b>${dataHoraDemo(r.data,'17:00')}</b></div><p class="mu">${fk(r.km)}</p><p>${scan(r.descricao).h}</p>${r.pecas?`<p class="mu">Peças e materiais: ${esc(r.pecas)}</p>`:''}${r.prox_km||r.prox_data?`<p class="mu">Próxima revisão: ${r.prox_km?fk(r.prox_km):''} ${r.prox_data?'· '+fd(r.prox_data):''}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma revisão cadastrada para este veículo.</p>'}`
+ ${rev.length?rev.map(r=>`<article class="card"><div class="hd" style="justify-content:space-between"><em class="bd b-${r.tipo==='preventiva'?'ok':'wn'}">${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</em><b>${dataHoraDemo(r.data,'17:00')}</b></div><p class="mu">${fk(r.km)}</p><p>${scan(textoCorrecao(r,r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id))).h}</p>${r.pecas?`<p class="mu">Peças e materiais: ${esc(r.pecas)}</p>`:''}${r.prox_km||r.prox_data?`<p class="mu">Próxima revisão: ${r.prox_km?fk(r.prox_km):''} ${r.prox_data?'· '+fd(r.prox_data):''}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma revisão cadastrada para este veículo.</p>'}`
 }
 function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, modelo, marca ou setor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
 function motoristasView(){return view.id?motoristaVeiculo():motoristasLista()}
@@ -746,8 +746,8 @@ function histCtl(i){const rs=i.rs,h=HH();if(!rs.length)return'';
 function revItem(r,open,k){
  const os=r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id),tipo=os?'Correção concluída':r.tipo==='preventiva'?'Revisão preventiva':'Revisão corretiva';
  return`<li class="history-item" style="--i:${Math.min(k,8)}"><button type="button" class="history-card" data-a="rv" data-p="${r.id}">
- <span class="history-top"><span class="history-type ${os?'resolved':r.tipo}">${tipo}</span><b>${fd(r.data)}</b><span class="history-km">${fk(r.km)}</span><span class="history-toggle">Ver detalhes ›</span></span>
- <span class="history-description cl">${scan(r.descricao).h}</span><span class="history-foot">${esc(r.mecanico_nome)}${r.custo?' · '+fm(r.custo):''}</span></button></li>`}
+ <span class="history-top"><span class="history-type ${os?'resolved':r.tipo}">${tipo}</span><b>${dataHoraDemo(r.data,'17:00')}</b><span class="history-km">${fk(r.km)}</span><span class="history-toggle">Ver detalhes ›</span></span>
+ <span class="history-description cl">${scan(textoCorrecao(r,r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id))).h}</span><span class="history-foot">${esc(r.mecanico_nome)}${r.custo?' · '+fm(r.custo):''}</span></button></li>`}
 
 function histList(i,na){
  const h=HH(),ex=view.ex||(view.ex={});
