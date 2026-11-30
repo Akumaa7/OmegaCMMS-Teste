@@ -1,0 +1,16 @@
+{
+  "name": "omega-service-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicativo Android Omega Service com OCR de placas",
+  "scripts": {
+    "build:android": "mkdir -p www && cp index.html sw.js manifest.webmanifest icon.svg www/ && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}
