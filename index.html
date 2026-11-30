@@ -226,6 +226,26 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .fx i{left:11px;top:12px;width:22px;height:22px;font-size:10px}
 .fx li .rd{display:block;margin-top:5px;white-space:normal}
 .fx li.gp{padding:9px 12px;border:1px dashed color-mix(in srgb,var(--er) 45%,var(--ln));border-radius:9px;background:var(--erb);font-size:13px}
+
+/* Status: vermelho reservado para pendências; correções concluídas em verde */
+.history-type.linked,.history-type.resolved{background:var(--okb);color:var(--ok)}
+.history-type.corretiva{background:var(--okb);color:var(--ok)}
+.flow-card{display:flex;flex-direction:column;gap:9px;width:100%;padding:14px;text-align:left;color:var(--ink);background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--ok);border-radius:12px;cursor:pointer;margin:9px 0}
+.flow-card.pending{border-left-color:var(--er)}
+.flow-card-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.flow-problem,.flow-fix{display:flex;flex-direction:column;gap:3px;font-size:14px;line-height:1.4}
+.flow-problem small,.flow-fix small,.detail-block>small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);font-weight:700}
+.flow-foot{font-size:12px;color:var(--mu);display:flex;flex-wrap:wrap;gap:6px}
+.flow-foot b{margin-left:auto;color:var(--pr)}
+.detail-dialog{max-height:min(78dvh,760px);overflow:auto;overscroll-behavior:contain;padding:2px}
+.detail-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:-2px;background:var(--sf);padding:4px 0 12px;z-index:2;border-bottom:1px solid var(--ln)}
+.detail-dialog-head h3{margin:4px 0 0}
+.detail-block{padding:13px 0;border-bottom:1px solid var(--ln)}
+.detail-block p{margin:7px 0;line-height:1.5}
+.detail-block h4{font-size:13px;margin:12px 0 6px}
+.detail-block.resolved{border-left:3px solid var(--ok);padding-left:12px;margin-top:8px}
+#D::backdrop{background:#11182799;backdrop-filter:blur(7px)}
+#D{border:1px solid var(--ln);border-radius:18px;padding:16px;width:min(620px,calc(100% - 24px));max-height:88dvh;background:var(--sf);color:var(--ink);box-shadow:0 24px 80px #0005}
 </style>
 </head>
 <body>
@@ -447,13 +467,19 @@ function cadeias(vid){const os=S.ordens_servico.filter(o=>o.veiculo_id===vid),us
  const by=new Map(E.filter(e=>e.r).map(e=>[e.r.id,e])),pd=e=>{const p=lig(e.r,e.o),q=p&&by.get(p.id);return q&&q!==e?q:null},rt=e=>{let x=e,k=0;while(pd(x)&&k++<60)x=pd(x);return x},G=new Map;
  E.forEach(e=>{const k=rt(e);G.set(k,[...(G.get(k)||[]),e])});
  return[...G.values()].filter(g=>g.length>1).map(g=>g.sort((a,b)=>ed(a).localeCompare(ed(b))||(a.r?0:1)-(b.r?0:1))).sort((a,b)=>ed(b[b.length-1]).localeCompare(ed(a[a.length-1])))}
-function fluxo(vid){return cadeias(vid).map(g=>{let h='',pv=null;
- g.forEach(e=>{if(pv){const d=Math.max(0,dd(pv.r.data,ed(e)));h+=`<li class="gp">↩ Voltou ${d} ${d===1?'dia':'dias'} depois do conserto</li>`}
-  if(e.o)h+=`<li><i class="os">OS</i><b>OS de ${fd(e.o.data)}</b> ${e.o.status==='aberta'?'<em class="bd b-wn">Aberta</em>':''}<span class="rd">${scan(e.o.descricao).h}</span></li>`;
-  if(e.r)h+=`<li><i class="rv">✓</i><b>Revisão de ${fd(e.r.data)}</b> <span class="mu">${fk(e.r.km)}, ${esc(e.r.mecanico_nome)}</span><span class="rd">${scan(e.r.descricao).h}</span>${e.r.causa_raiz?`<span class="rd"><b>Causa raiz:</b> ${esc(e.r.causa_raiz)}</span>`:''}</li>`;
-  else h+='<li><i class="os">…</i><span class="mu">Aguardando a revisão do mecânico</span></li>';
-  pv=e.r?e:pv});
- return`<div class="card" style="--i:3"><div class="hd" style="justify-content:space-between"><h2>Fluxo do problema</h2>${tag(epCat(g[0]))}</div><p class="mu" style="margin:4px 0 0">${g.length} ocorrências ligadas, da primeira à mais recente.</p><ul class="fx">${h}</ul></div>`}).join('')}
+function fluxo(vid){return cadeias(vid).map(g=>{
+ const os=g.map(e=>e.o).filter(Boolean),revs=g.map(e=>e.r).filter(Boolean),last=revs[revs.length-1],first=os[0];
+ const open=os.find(o=>o.status==='aberta'),title=first?scan(first.descricao).h:'Problema registrado';
+ const state=open?'Ainda não corrigido':last?'Corrigido em '+fd(last.data):'Aguardando correção';
+ const summary=last?scan(last.descricao).h:'';
+ const ref=last?'rev:'+last.id:first?'os:'+first.id:'';
+ return`<button type="button" class="flow-card ${open?'pending':'resolved'}" data-a="fluxoDetalhe" data-p="${ref}">
+  <span class="flow-card-top"><b>${open?'Problema em aberto':last?'Problema corrigido':'Registro relacionado'}</b><em class="bd b-${open?'er':'ok'}">${open?'Pendente':'Resolvido'}</em></span>
+  <span class="flow-problem"><small>Descrição da OS</small>${title}</span>
+  ${last?`<span class="flow-fix"><small>Correção registrada</small>${summary}</span>`:''}
+  <span class="flow-foot">${os.length} ${os.length===1?'OS':'OSs'} · ${revs.length} ${revs.length===1?'revisão':'revisões'} · ${state} <b>Ver detalhes ›</b></span>
+ </button>`}).join('')}
+
 const catChips=sel=>`<fieldset><legend>Categoria do problema</legend><div class="cg">${S.categorias.map(c=>`<label class="ch" style="--c:${esc(c.cor)}"><input type="radio" name="cat" value="${c.id}" ${c.id===sel?'checked':''}>${esc(c.nome)}</label>`).join('')}<label class="ch"><input type="radio" name="cat" value="x" ${sel==='x'?'checked':''}>Outro</label></div><p class="mu" id="dica" style="margin:0;font-size:14px;min-height:1px"></p></fieldset>`;
 /* pergunta "é o mesmo problema?" + selo de ocorrência + causa raiz, conforme veículo e categoria escolhidos */
 function rbox(f){const b=$('#rb');if(!b||!f.cat)return;
@@ -498,7 +524,8 @@ const X={
  delCatOk:id=>{del('categorias',id);D.close();renderMain(true);toast('Categoria excluída')},
  instalar:async()=>{if(!ip)return;const e=ip;ip=null;const b=$('#ins');if(b)b.hidden=true;e.prompt();await e.userChoice.catch(()=>{})},
  verVei:id=>{if(!view.id)history.pushState({omegaVehicle:true},'','#veiculo');view.tab='vei';view.id=id;view.h=null;view.ex={};renderMain(true);paintHead();scrollTo(0,0)},
- rv:id=>{const e=view.ex||(view.ex={});e[id]=!e[id];hl()},
+ rv:id=>{const r=S.revisoes.find(x=>x.id===id);if(r)detalheRevisao(r)},
+ fluxoDetalhe:key=>{const [tipo,id]=String(key||'').split(':');if(tipo==='os'){const o=S.ordens_servico.find(x=>x.id===id);if(o)detalheOS(o)}else if(tipo==='rev'){const r=S.revisoes.find(x=>x.id===id);if(r)detalheRevisao(r)}},
  hMais:()=>{HH().n+=10;hl()},
  osf:f=>{view.osf=f;view.osn=20;renderMain(true)},
  osMais:()=>{view.osn=(view.osn||20)+20;renderMain(false)},
@@ -715,9 +742,11 @@ function histCtl(i){const rs=i.rs,h=HH();if(!rs.length)return'';
  return`<p class="hs"><span><b>${pv}</b> ${pv===1?'preventiva':'preventivas'}</span><span><b>${rs.length-pv}</b> ${rs.length-pv===1?'corretiva':'corretivas'}</span><span>Custo total <b>${fm(tot)}</b></span></p>`+
  (rs.length>5?`<div class="fl"><input data-hf="q" type="search" placeholder="Buscar no histórico: serviço, peça, mecânico, data" value="${esc(h.q)}" aria-label="Buscar no histórico" autocomplete="off"><select data-hf="t" aria-label="Tipo de revisão"><option value="">Todos os tipos</option><option value="preventiva" ${h.t==='preventiva'?'selected':''}>Preventivas</option><option value="corretiva" ${h.t==='corretiva'?'selected':''}>Corretivas</option></select><select data-hf="a" aria-label="Ano"><option value="">Todos os anos</option>${yrs.map(y=>`<option ${h.a===y?'selected':''}>${y}</option>`).join('')}</select></div>`:'')}
 function revItem(r,open,k){
- const fr=fotosDe(a=>a.revisao_id===r.id),oid=[...new Set(fr.map(a=>a.os_id).filter(Boolean))],fp=oid.length?fotosDe(a=>a.etapa==='abertura'&&oid.includes(a.os_id)):[],np=fr.length+fp.length;
- const os=r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id),tipo=r.os_id?'Correção vinculada à OS':r.tipo==='preventiva'?'Revisão preventiva':'Revisão corretiva';
- return`<li class="history-item" style="--i:${Math.min(k,8)}"><button class="history-card" data-a="rv" data-p="${r.id}" aria-expanded="${open}"><span class="history-top"><span class="history-type ${r.os_id?'linked':r.tipo}">${tipo}</span><b>${fd(r.data)}</b><span class="history-km">${fk(r.km)}</span><span class="history-toggle">${open?'Recolher −':'Ver registro +'}</span></span>${os?`<span class="history-origin">Vinculada à OS de ${fd(os.data)} · ${os.status==='aberta'?'OS aberta':'OS resolvida'}</span>`:''}<span class="history-description ${open?'':'cl'}">${scan(r.descricao).h}</span><span class="history-foot">${esc(r.mecanico_nome)} · ${np?np+' '+(np===1?'foto':'fotos'):'Sem fotos'}${r.custo?' · '+fm(r.custo):''}</span></button>${open?`<div class="history-expanded">${revExtra(r)}${r.pecas?`<p class="mu">Peças: ${esc(r.pecas)}</p>`:''}<p class="mu">Responsável: <b>${esc(r.mecanico_nome)}</b>${r.custo?', custo '+fm(r.custo):''}</p>${fp.length?`<p class="mu" style="margin:8px 0 0;font-size:14px">Problema relatado na OS</p>${galeria(fp)}`:''}${fr.length?`<p class="mu" style="margin:8px 0 0;font-size:14px">${fp.length?'O que foi feito':'Fotos da revisão'}</p>${galeria(fr)}`:''}</div>`:''}</li>`}
+ const os=r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id),tipo=os?'Correção concluída':r.tipo==='preventiva'?'Revisão preventiva':'Revisão corretiva';
+ return`<li class="history-item" style="--i:${Math.min(k,8)}"><button type="button" class="history-card" data-a="rv" data-p="${r.id}">
+ <span class="history-top"><span class="history-type ${os?'resolved':r.tipo}">${tipo}</span><b>${fd(r.data)}</b><span class="history-km">${fk(r.km)}</span><span class="history-toggle">Ver detalhes ›</span></span>
+ <span class="history-description cl">${scan(r.descricao).h}</span><span class="history-foot">${esc(r.mecanico_nome)}${r.custo?' · '+fm(r.custo):''}</span></button></li>`}
+
 function histList(i,na){
  const h=HH(),ex=view.ex||(view.ex={});
  if(!i.rs.length)return'<p class="mu">Este veículo ainda não tem revisões. Registre a primeira para iniciar o histórico.</p>';
@@ -726,6 +755,23 @@ function histList(i,na){
  let y='',out='';
  sh.forEach((r,k)=>{const a=r.data.slice(0,4);if(a!==y){if(y)out+='</ul>';y=a;out+=`<div class="yr"><span>${a}</span><span>${L.filter(x=>x.data.slice(0,4)===a).length}</span></div><ul class="tl ${na?'na':''}">`}out+=revItem(r,!!ex[r.id],k)});
  return out+'</ul>'+(L.length>sh.length?`<button class="btn" style="width:100%" data-a="hMais">Mostrar mais ${Math.min(10,L.length-sh.length)} (restam ${L.length-sh.length})</button>`:'')}
+function dataHora(v){if(!v)return'—';const d=new Date(v);if(!Number.isNaN(d.getTime())&&String(v).includes('T'))return d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});return fd(v)}
+function detalheOS(o){
+ const abertura=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura'),resposta=fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta'),r=S.revisoes.find(x=>x.os_id===o.id),v=S.veiculos.find(x=>x.id===o.veiculo_id);
+ modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">ORDEM DE SERVIÇO</span><h3>${esc(v?.placa||'Veículo')} · ${o.status==='aberta'?'Pendente':'Resolvida'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
+ <section class="detail-block"><small>Problema relatado</small><p>${scan(o.descricao).h}</p><p class="mu">Aberta em ${dataHora(o.data)} · Solicitante: ${esc(o.solicitante)}</p>${abertura.length?`<h4>Fotos da abertura</h4>${galeria(abertura)}`:''}</section>
+ ${r?`<section class="detail-block resolved"><small>Correção registrada</small><p>${scan(r.descricao).h}</p><p class="mu">${dataHora(r.data)} · ${esc(r.mecanico_nome)} · ${fk(r.km)}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${resposta.length?`<h4>Fotos da correção</h4>${galeria(resposta)}`:''}</section>`:o.status==='aberta'?'<p class="mu">Esta OS ainda aguarda correção.</p>':''}
+ </div>`)
+}
+function detalheRevisao(r){
+ const o=r.os_id&&S.ordens_servico.find(x=>x.id===r.os_id),v=S.veiculos.find(x=>x.id===r.veiculo_id);
+ const fotosRev=fotosDe(a=>a.revisao_id===r.id),fotosOS=o?fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura'):[];
+ const fotosResposta=o?fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta'):[];
+ const allOS=[...new Map([...fotosOS,...fotosResposta].map(a=>[a.id,a])).values()];
+ modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${o?'CORREÇÃO DE ORDEM DE SERVIÇO':'REGISTRO DE REVISÃO'}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
+ ${o?`<section class="detail-block"><small>Problema informado na OS · ${dataHora(o.data)}</small><p>${scan(o.descricao).h}</p>${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:''}</section>`:''}
+ <section class="detail-block resolved"><small>${o?'O que foi feito para corrigir':'Descrição da revisão'}</small><p>${scan(r.descricao).h}</p><p class="mu">${dataHora(r.data)} · ${esc(r.mecanico_nome)} · ${fk(r.km)}${r.custo?' · '+fm(r.custo):''}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${r.pecas?`<p><b>Peças:</b> ${esc(r.pecas)}</p>`:''}${fotosRev.length?`<h4>Fotos da revisão</h4>${galeria(fotosRev)}`:''}${fotosResposta.length?`<h4>Fotos anexadas ao resolver a OS</h4>${galeria(fotosResposta)}`:''}</section></div>`)
+}
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
 function veiDet(){
  const v=S.veiculos.find(x=>x.id===view.id);if(!v){view.id=null;return veiLista()}const i=info(v),oa=osAb(v.id);
