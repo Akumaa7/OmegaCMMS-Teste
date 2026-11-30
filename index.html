@@ -253,6 +253,18 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .os-origin-accordion>summary::after{content:'＋';margin-left:auto;color:var(--pr)}
 .os-origin-accordion[open]>summary::after{content:'−'}
 .os-origin-accordion .detail-block{padding-top:4px;border-bottom:0}
+
+.compact-accordion{margin:10px 0;padding:0 12px}
+.compact-accordion>summary{display:block;padding:12px 24px 12px 2px;position:relative}
+.compact-accordion>summary::after{position:absolute;right:2px;top:13px}
+.compact-accordion .accordion-label{display:block;font-size:11px;font-weight:800;letter-spacing:.045em;text-transform:uppercase;color:var(--mut)}
+.compact-accordion .accordion-description{display:block;margin-top:5px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
+.compact-accordion .accordion-date{display:block;margin-top:7px;font-size:12px}
+.compact-accordion .accordion-extra{padding:0 2px 12px;line-height:1.5}
+.compact-accordion .accordion-extra p{margin:6px 0}
+.always-visible-photos{padding:8px 0 12px}
+.always-visible-photos h4{margin:4px 0 8px}
+.cost-value{color:var(--ok);font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -785,9 +797,14 @@ function detalheRevisao(r){
  const fotosResposta=o?fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta'):[];
  const chavesFoto=a=>a.id||a.caminho||a.url;
  const fotosCorrecao=[...new Map([...fotosRev,...fotosResposta].map(a=>[chavesFoto(a),a])).values()];
+ const problema=scan(o?.descricao||'').h,correcao=scan(textoCorrecao(r,o)).h;
+ const quando=dataHoraEvento(r.registrada_em,r.data),abertura=o?dataHoraEvento(o.aberta_em,o.data):'';
+ const custo=r.custo!==''&&r.custo!=null&&Number(r.custo)>0?fm(r.custo):'';
  modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${o?'CORREÇÃO DE ORDEM DE SERVIÇO':'REGISTRO DE REVISÃO'}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
- ${o?`<details class="os-origin-accordion"><summary>Problema informado na OS <span class="mu">· ${dataHoraEvento(o.aberta_em,o.data)}</span></summary><section class="detail-block"><p class="mu">Aberta em: <b>${dataHoraEvento(o.aberta_em,o.data)}</b></p><p class="mu">Solicitante: <b>${esc(o.solicitante||"Não informado")}</b></p><p class="mu">Prioridade: <b>${esc(o.prioridade||"Não informada")}</b>${o.categoria?` · Categoria: <b>${esc(cat(o.categoria)?.nome||"Outra")}</b>`:""}</p><p>${scan(o.descricao).h}</p>${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:""}</section></details>`:'' }}
- <section class="detail-block resolved"><small>${o?'O que foi feito para corrigir':'Descrição da revisão'}</small><p>${scan(textoCorrecao(r,o)).h}</p><p class="mu">${dataHoraEvento(r.registrada_em,r.data)} · ${esc(r.mecanico_nome)} · ${fk(r.km)}${r.custo?' · '+fm(r.custo):''}</p>${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${r.pecas?`<p><b>Peças:</b> ${esc(r.pecas)}</p>`:''}${fotosCorrecao.length?`<h4>Fotos da correção</h4>${galeria(fotosCorrecao)}`:''}</section>${o&&o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button><button class="btn pri" data-a="reabrirOS" data-p="${o.id}">Reabrir OS</button></div>`:''}</div>`)
+ ${o?`<details class="os-origin-accordion compact-accordion"><summary><span class="accordion-label">Problema informado</span><span class="accordion-description">${problema}</span><span class="mu accordion-date">Aberta em ${abertura}</span></summary><section class="accordion-extra"><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p>${o.categoria?`<p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Outra')}</p>`:''}${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:''}</section></details>`:''}
+ <details class="os-origin-accordion compact-accordion correction-accordion"><summary><span class="accordion-label">${o?'O que foi feito para corrigir':'Descrição da revisão'}</span><span class="accordion-description">${correcao}</span><span class="mu accordion-date">${quando}</span></summary><section class="accordion-extra"><p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Quilometragem:</b> ${fk(r.km)}</p>${custo?`<p><b>Custo:</b> <strong class="cost-value">${custo}</strong></p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}</section></details>
+ ${fotosCorrecao.length?`<section class="detail-block always-visible-photos"><h4>Fotos da correção</h4>${galeria(fotosCorrecao)}</section>`:''}
+ ${o&&o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button><button class="btn pri" data-a="reabrirOS" data-p="${o.id}">Reabrir OS</button></div>`:''}</div>`)
 }
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
 function veiDet(){
