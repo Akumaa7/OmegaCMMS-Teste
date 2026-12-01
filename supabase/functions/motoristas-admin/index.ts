@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createSupabaseContext } from "npm:@supabase/server@1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-omega-cron-secret","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(v:unknown,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{...cors,"Content-Type":"application/json"}});
 const rand=(n=24)=>{const b=new Uint8Array(n);crypto.getRandomValues(b);return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
@@ -6,23 +6,21 @@ const email="motoristas@usuarios.omega.invalid";
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido."},405);
- const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
- const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:ctx,error:ctxError}=await createSupabaseContext(req,{auth:["user","secret"]});
+ if(ctxError)return json(ctxError.toJSON(),ctxError.status);
+ const admin=ctx.supabaseAdmin;
  let body:any={};try{body=await req.json()}catch{return json({error:"Solicitação inválida."},400)}
  const action=String(body.action||"");
  const {data:cronSecret}=await admin.rpc("omega_motoristas_get_secret",{p_name:"omega_motoristas_cron_secret"});
- const cronCall=action==="rotate" && !!cronSecret && req.headers.get("x-omega-cron-secret")===cronSecret;
- let actor:any=null;
- if(!cronCall){
-  const auth=req.headers.get("Authorization")||"";
-  if(!auth.startsWith("Bearer "))return json({error:"Sessão não informada."},401);
-  const client=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:auth}}});
-  const {data,error}=await client.auth.getUser(auth.slice(7));
-  if(error||!data.user)return json({error:"Sessão inválida."},401);
-  const {data:row,error:e}=await admin.from("omega_acessos").select("user_id,ativo,pode_gerenciar_usuarios,tipo_perfil,usuario").eq("user_id",data.user.id).maybeSingle();
+ const cronCall=ctx.authMode==="secret" && action==="rotate" && !!cronSecret && req.headers.get("x-omega-cron-secret")===cronSecret;
+ if(ctx.authMode==="secret"){
+  if(!cronCall)return json({error:"Não autorizado."},401);
+ }else{
+  const actorId=String(ctx.userClaims?.sub||"");
+  if(!actorId)return json({error:"Sessão inválida."},401);
+  const {data:row,error:e}=await admin.from("omega_acessos").select("user_id,ativo,pode_gerenciar_usuarios,tipo_perfil,usuario").eq("user_id",actorId).maybeSingle();
   if(e||!row?.ativo||!row.pode_gerenciar_usuarios||row.tipo_perfil==="motorista"||row.usuario!=="marcos")return json({error:"Apenas administrador ativo pode consultar ou configurar a senha."},403);
-  actor=data.user;
- } else if(action!=="rotate") return json({error:"Não autorizado."},401);
+ }
  const generate=async()=>{
   const password=rand(30)+"aA9!";
   const {data:found,error:findErr}=await admin.from("omega_acessos").select("user_id").eq("usuario","motoristas").maybeSingle();
