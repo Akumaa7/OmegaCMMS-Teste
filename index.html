@@ -734,7 +734,7 @@ D.addEventListener('close',clearStage);
 document.addEventListener('input',e=>{const t=e.target,f=t.form;if(!f||t.name!=='desc'||!/^(os|rev)$/.test(f.dataset.f||''))return;
  const c=scan(t.value).c,d=$('#dica');if(d)d.innerHTML=c.length?'Detectado no texto: '+c.map(x=>tag(x)).join(' '):'';
  if(!f.dataset.man&&c.length&&f.cat.value!==c[0]){const r=f.querySelector(`input[name=cat][value="${c[0]}"]`);if(r){r.checked=true;rbox(f)}}});
-document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km'].includes(t.name))rbox(f)});
+document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km','hs'].includes(t.name))rbox(f)});
 
 /* ---------- formulários ---------- */
 function formVei(v){v=v||{};const g=k=>esc(v[k]==null?'':v[k]);modal(`<form data-f="vei"><input type="hidden" name="id" value="${g('id')}"><h3>${v.id?'Editar veículo':'Novo veículo'}</h3><p class="mu">A placa é o principal identificador na busca.</p>
@@ -755,7 +755,8 @@ function formRev(vid,o){const v=S.veiculos.find(x=>x.id===vid);
  ${catChips(o?catDe(o):null)}<div id="rb"></div><div id="cr" hidden><label>Causa raiz (obrigatória a partir da 3ª ocorrência)<textarea name="causa" rows="2" placeholder="O que foi achado de fato"></textarea></label></div>
  <label>Peças e materiais<textarea name="pecas" rows="2"></textarea></label>
  <label>Custo (R$)<input type="number" name="custo" min="0" step="0.01"></label>
- <div class="g2"><label>Próxima revisão (km)<input type="number" name="pkm" min="0"></label><label>Próxima revisão (data)<input type="date" name="pdata" min="${hoje()}"></label></div>
+ <div class="g2"><label>Próxima revisão (KM)<input type="number" name="pkm" min="0" step="1" value="${info(v).pk??''}"></label><label>Próxima revisão (HS)<input type="number" name="phs" min="0" step="0.1" value="${info(v).ph??''}"></label></div>
+ <label>Próxima revisão (data)<input type="date" name="pdata" min="${hoje()}" value="${info(v).pd||''}"></label>
  <label>Mecânico responsável<select name="resp">${S.mecanicos.map(m=>`<option ${m.id===S.me?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
  <div class="sg" id="sg"></div><p class="err" id="ferr"></p><div class="ac">${FOTOBTN}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar revisão</button></div></form>`);const f=$('#dlg form');if(o){f.dataset.man=1;if(o.retorno_resp)f.dataset.rr=o.retorno_resp}rbox(f)}
 function formReabrirOS(o,relato=''){const v=S.veiculos.find(x=>x.id===o.veiculo_id);modal(`<form data-f="reabrir"><input type="hidden" name="id" value="${esc(o.id)}"><h3>Reabrir chamado</h3><p class="mu">${esc(v?.placa||'Veículo')} · Mesmo problema</p><section class="detail-block"><small>Problema original</small><p>${scan(o.descricao).h}</p></section><p>O problema voltou. Acrescente um detalhe se quiser; este campo é opcional.</p><label>O que aconteceu desta vez?<textarea name="relato" rows="3" maxlength="3000" placeholder="Descreva algum sintoma novo ou detalhe importante...">${esc(relato)}</textarea></label><p class="mu">A descrição original e as correções anteriores serão preservadas.</p><p class="err" id="ferr"></p><div class="ac"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Confirmar reabertura</button></div></form>`)}
@@ -810,7 +811,7 @@ function motoristasRows(){
  return L.map(v=>`<button class="vehicle-card" data-a="abrir" data-p="${v.id}">
   <span class="vehicle-plate">${plate(v.placa)}</span>
   <span class="vehicle-main"><strong>${esc(v.marca)} <b>${esc(v.modelo)}</b></strong><span class="vehicle-sub">${esc(v.ano||'—')} <i>·</i> ${esc(v.cor||'Cor não informada')}</span>
-  <span class="vehicle-meta"><span><small>Setor</small><b>${esc(v.setor||'—')}</b></span><span><small>KM</small><b>${fk(v.km)}</b></span></span></span>
+  <span class="vehicle-meta"><span><small>Setor</small><b>${esc(v.setor||'—')}</b></span><span><small>Leituras</small><b>${esc(leitura(info(v).km,info(v).hs)||'—')}</b></span></span></span>
   <span class="vehicle-side"><span class="vehicle-open">Ver histórico ›</span></span>
  </button>`).join('');
 }
@@ -964,7 +965,7 @@ function osRows(){
  const f=view.osf||'ab',q=norm(view.q),all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id)),L=all.filter(o=>(f==='all'||(f==='ab'?o.status==='aberta':o.status==='resolvida'))).filter(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return !q||norm([o.descricao,o.solicitante,o.prioridade,o.status,v?.placa,v?.marca,v?.modelo,v?.setor,cat(o.categoria)?.nome].join(' ')).includes(q)}).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.prioridade==='urgente')-(a.prioridade==='urgente'));
  if(!L.length)return `<p class="mu">${all.length?'Nenhuma OS encontrada com esses filtros.':'Nenhuma ordem de serviço cadastrada.'}</p>`;
  return L.map((o,k)=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id),ab=o.status==='aberta';return `<article class="vehicle-card os-list-card ${ab?'os-open':'os-done'}" data-a="osDetalhe" data-p="${o.id}" style="--i:${Math.min(k,8)}">
- <span class="vehicle-plate">${plate(v?.placa||'—')}</span><span class="vehicle-main"><strong>${esc(v?.marca||'')} <b>${esc(v?.modelo||'')}</b></strong><span class="vehicle-meta os-card-summary"><span><b>${scan(o.descricao).h}</b></span></span></span>
+ <span class="vehicle-plate">${plate(v?.placa||'—')}</span><span class="vehicle-main"><strong>${esc(v?.marca||'')} <b>${esc(v?.modelo||'')}</b></strong><span class="vehicle-meta os-card-summary"><span><b>${scan(o.descricao).h}</b></span><span class="mu">${esc(leitura(o.km,o.hs)||'Leituras não informadas')}</span></span></span>
  <span class="vehicle-side"><em class="bd b-${ab?(o.prioridade==='urgente'?'er':'wn'):'ok'}">${ab?'Aberta':'Resolvida'}</em>${osTags(o)}</span>
  <span class="os-list-actions">${podeEditarOS(o)?`<button class="btn sm" data-a="editarOS" data-p="${o.id}">Editar</button>`:''}${ab?`<button class="btn sm pri" data-a="resolver" data-p="${o.id}">Resolver</button>`:(podeEditarOS(o)||P.admin)?`<button class="btn sm" data-a="reabrirOS" data-p="${o.id}">Reabrir</button>`:''}${P.admin?`<button class="btn sm dg" data-a="excluirOS" data-p="${o.id}">Excluir</button>`:''}</span></article>`}).join('')}
 function osLista(){
