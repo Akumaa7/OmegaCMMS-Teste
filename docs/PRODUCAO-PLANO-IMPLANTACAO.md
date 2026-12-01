@@ -49,7 +49,7 @@ A produção ainda não tem `pg_cron`, `pg_net` nem o job de rotação. A prepar
 1. Habilitar as extensões necessárias na configuração suportada pelo projeto.
 2. Implantar e testar `motoristas-admin`.
 3. Criar secrets independentes de produção no Vault (nunca reutilizar senha ou segredo do teste).
-4. Guardar URL do projeto e chave publicável no Vault, em vez de codificá-las na migration.
+4. Guardar URL do projeto e secret key no Vault, em vez de codificá-las na migration.
 5. Criar o job com URL e credenciais do projeto de produção, usando `cron.schedule` e `net.http_post`.
 6. Conferir o histórico de execuções e confirmar que a chamada chega à função de produção.
 
@@ -210,8 +210,8 @@ Na produção, o primeiro acionamento autenticado de `motoristas-admin` com aç�
 1. Aplicar a migration incremental.
 2. Implantar as Edge Functions.
 3. Um administrador autorizado executa `setup` uma única vez e guarda a senha exibida em canal seguro.
-4. Criar no Vault os secrets `project_url` e `publishable_key` com valores exclusivos do projeto de produção.
-5. Criar o job `pg_cron` para chamar `motoristas-admin`, lendo a URL, a chave publicável e o segredo de cron do Vault em tempo de execução.
+4. Criar no Vault os secrets `project_url` e `secret_key` com valores exclusivos do projeto de produção.
+5. Criar o job `pg_cron` para chamar `motoristas-admin`, lendo a URL, a secret key e o segredo de cron do Vault em tempo de execução.
 6. Fazer uma execução controlada, inspecionar `cron.job_run_details` e a resposta HTTP em `net._http_response`, e confirmar que a chamada chegou ao projeto de produção.
 7. Só depois liberar o login do motorista e promover o frontend.
 
@@ -264,7 +264,7 @@ Foi criado `docs/sql/PRODUCAO_MOTORISTAS_CRON.sql`. O script:
 - exige os três secrets de produção (`project_url`, `publishable_key`, `omega_motoristas_cron_secret`) sem revelar seus valores;
 - substitui somente um job anterior com o mesmo nome, usando `cron.unschedule()`;
 - agenda uma verificação horária; a Edge Function só renova a senha quando o prazo de sete dias vence;
-- envia a chave publicável e o segredo de cron lidos do Vault em tempo de execução;
+- envia a secret key e o segredo de cron lidos do Vault em tempo de execução;
 - não contém URL, chave, senha nem referência fixa ao projeto de teste.
 
 Esse arquivo é um modelo revisado, não foi executado em produção. A extensão `pg_net` tem aviso de segurança no projeto de teste por estar registrada no schema `public`; revisar o schema suportado antes de habilitá-la em produção. O script valida a assinatura da função `net.http_post` antes de agendar.
@@ -279,3 +279,9 @@ O script `PRODUCAO_MOTORISTAS_CRON.sql` também foi ensaiado no Supabase de test
 - a transação foi revertida; a conferência posterior mostrou que os secrets fictícios não existem e que o job original de teste foi restaurado sem alteração.
 
 Nenhum agendamento foi deixado apontando para o endereço fictício. O job original de teste permanece ativo e continua apontando exclusivamente para o projeto de teste; não copiar esse job para produção.
+
+## Ajuste de chave para o endpoint agendado
+
+A documentação atual do Supabase recomenda usar uma secret key (não uma publishable key) no cabeçalho `apikey` ao chamar uma Edge Function com `verify_jwt=false`. O script de cron foi corrigido para exigir `secret_key` no Vault e não enviar `Authorization: Bearer` com chave publicável. A autenticação própria da função continua exigindo o segredo `x-omega-cron-secret`. A secret key nunca deve aparecer no repositório, no frontend ou em logs. <https://supabase.com/docs/guides/functions/schedule-functions>
+
+Para a produção, habilitar `pg_net` com schema de extensão `extensions` (ex.: `CREATE EXTENSION pg_net WITH SCHEMA extensions;`) para evitar a instalação da extensão no schema `public`. A função de chamada continua sendo `net.http_post`. O projeto de teste tem a extensão antiga instalada em `public` e não deve ser alterado apenas para limpar o Advisor.
