@@ -1,0 +1,104 @@
+# OmegaCMMS — preparação para implantação em produção
+
+**Status:** preparação/auditoria. Nenhuma alteração foi aplicada ao Supabase de produção ou ao repositório de produção.
+
+## Ambientes auditados em 2026-11-30
+
+| Ambiente | Projeto Supabase | Repositório |
+|---|---|---|
+| Teste | `ktqkmweyunyzqgxudrbg` | `Akumaa7/OmegaCMMS-Teste` |
+| Produção | `uajvhqtxeuetsogwwthj` | `Akumaa7/OmegaCMMS` |
+
+## Resultado da comparação do banco
+
+### Produção já possui
+- Tabelas operacionais e RLS habilitado.
+- Coluna `ordens_servico.criado_por`.
+- Schema privado `omega_private`, verificadores de usuário ativo/administrador e trilha de auditoria.
+- Políticas de leitura/escrita para usuários ativos, autoria de OS e triggers de auditoria.
+- Bucket `os-fotos` já privado.
+
+### Produção ainda precisa, antes de receber o frontend atual
+- `ordens_servico.aberta_em timestamptz`.
+- `ordens_servico.resolvida_em_hora timestamptz`.
+- `ordens_servico.retornos jsonb NOT NULL DEFAULT '[]'`.
+- `revisoes.registrada_em timestamptz`.
+- `omega_acessos.tipo_perfil` com validação dos perfis `mecanico`, `administrador`, `motorista`.
+- Permitir `omega_acessos.mecanico_id` nulo para a conta compartilhada de motoristas.
+- Tabela `omega_motoristas_config`, com RLS e privilégios restritos.
+- Atualização de `omega_private.omega_usuario_ativo()` para não permitir que o perfil motorista acesse as tabelas operacionais diretamente.
+- Funções de backend para secrets do Vault e validação de sessão de motorista.
+
+A comparação confirmou que as colunas de timestamps e retornos não existem em produção. Não preencher timestamps antigos com horários inventados: registros legados devem continuar usando as datas originais como fallback.
+
+## Edge Functions
+
+Estado observado:
+- Teste: `gerenciar-usuarios` (versão 3, JWT obrigatório), `motoristas-admin` (versão 5, JWT desativado e autenticação própria/segredo de cron), `motoristas-dados` (versão 2, JWT obrigatório).
+- Produção: somente `gerenciar-usuarios` (versão 1).
+
+Antes de ativar o frontend novo, publicar e validar as funções compatíveis com ele. A função `gerenciar-usuarios` atualizada consulta `tipo_perfil`; portanto, não pode ser publicada antes da migração dessa coluna.
+
+A função `motoristas-admin` deve manter `verify_jwt=false` somente porque implementa autenticação própria: exige token Bearer validado para ações administrativas e um segredo separado para a chamada programada. Não remover essas verificações. A função `motoristas-dados` deve continuar com JWT obrigatório e validação do perfil, sessão e expiração.
+
+## Rotação semanal de senha dos motoristas
+
+No teste, o job `omega-motoristas-password-rotation` está ativo e agenda uma verificação horária. O comando observado aponta explicitamente para o projeto de teste. **Não copiar esse job para produção.**
+
+A produção ainda não tem `pg_cron`, `pg_net` nem o job de rotação. A preparação de produção deverá:
+1. Habilitar as extensões necessárias na configuração suportada pelo projeto.
+2. Implantar e testar `motoristas-admin`.
+3. Criar secrets independentes de produção no Vault (nunca reutilizar senha ou segredo do teste).
+4. Guardar URL do projeto e chave publicável no Vault, em vez de codificá-las na migration.
+5. Criar o job com URL e credenciais do projeto de produção, usando `cron.schedule` e `net.http_post`.
+6. Conferir o histórico de execuções e confirmar que a chamada chega à função de produção.
+
+A migration de teste contém URL, chave publicável e descrição específicas do ambiente de teste. Ela não deve ser executada em produção nem copiada sem adaptação.
+
+## Divergência do histórico de migrations
+
+Os registros de migrations aplicadas no Supabase de teste não correspondem integralmente aos arquivos versionados em `supabase/migrations`. A produção também contém objetos (por exemplo, autoria de OS e políticas/triggers) cujo estado real não pode ser inferido somente pela lista de migrations.
+
+Por isso:
+- Não executar migrations antigas em lote.
+- Não aplicar o schema-base de teste sobre produção.
+- Preparar uma migration incremental e idempotente, baseada no estado real acima.
+- Reconciliar o histórico de migrations de forma controlada, sem marcar como aplicada uma migration que não tenha sido efetivamente verificada.
+- Revisar as políticas, funções, triggers e grants já existentes antes de qualquer substituição.
+
+## Ordem segura de implantação
+
+1. Fazer backup/snapshot do banco de produção e confirmar como restaurá-lo. Garantir também que os objetos do Storage possam ser recuperados.
+2. Registrar contagens e integridade dos dados atuais (veículos, OS, revisões, anexos, acessos e auditoria).
+3. Aplicar uma migration incremental, apenas aditiva, com as colunas/tabela de motoristas e funções necessárias. Não recriar tabelas nem apagar dados.
+4. Verificar colunas, constraints, RLS, policies, triggers, grants e acesso de cada perfil. Conferir que motorista não consegue ler diretamente as tabelas operacionais via Data API.
+5. Implantar as três Edge Functions compatíveis e validar respostas/negações com contas de cada perfil.
+6. Configurar Vault, extensões e job de rotação de produção; validar uma execução controlada e conferir que não aponta para o projeto de teste.
+7. Publicar o frontend atualizado por último.
+8. Executar smoke tests: login administrador/mecânico/motorista; busca e leitura de veículos; abertura de OS; revisão e resolução; reabertura da mesma OS; retorno/reincidência; timeline; anexos de abertura e resposta; edição/exclusão conforme autoria; rotação e invalidação de sessões.
+9. Monitorar logs e Advisors após publicação. Manter plano de reversão do frontend e das Edge Functions.
+
+## Critérios de bloqueio
+
+Não liberar a publicação enquanto qualquer um destes pontos estiver pendente:
+- Backup restaurável confirmado.
+- Migration incremental revisada e testada em ambiente isolado.
+- Políticas e grants comprovando que motoristas não acessam diretamente as tabelas operacionais.
+- Edge Functions compatíveis implantadas e testadas.
+- Job de senha apontando exclusivamente para produção, com secrets exclusivos.
+- Fluxo completo e dados legados verificados.
+
+## Observações de segurança
+
+- O Advisor do teste reportou `pg_net` no schema `public`; revisar a instalação em schema apropriado antes de habilitar a rotina em produção.
+- O Advisor dos dois projetos reportou proteção contra senhas vazadas desativada. Recomenda-se habilitá-la nas configurações de Auth antes de criar/renovar credenciais de produção.
+- O Advisor do teste sinaliza RLS habilitado sem policy em `omega_motoristas_config`. Isso é intencional apenas se os privilégios de `anon` e `authenticated` estiverem revogados e o acesso ocorrer exclusivamente por backend confiável. Confirmar esses grants na implantação.
+
+## Referências oficiais
+
+- [Supabase — Scheduling Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions)
+- [Supabase — Cron](https://supabase.com/docs/guides/cron)
+- [Supabase — Vault](https://supabase.com/docs/guides/database/vault)
+- [Supabase — Security Advisor](https://supabase.com/docs/guides/database/database-linter)
+
+**Conclusão:** o frontend novo não deve ser publicado isoladamente. A promoção segura é banco incremental → políticas e funções → Vault/cron → frontend → testes de aceitação. Nenhuma etapa deste documento autoriza copiar o banco de teste ou executar o job de teste em produção.
