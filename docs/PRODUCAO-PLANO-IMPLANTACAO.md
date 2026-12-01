@@ -116,3 +116,18 @@ Correção aplicada somente no teste:
 - Fonte versionada em `supabase/functions/motoristas-dados/index.ts`.
 
 A implantação da função foi confirmada pelo Supabase e o conteúdo publicado contém os quatro campos esperados. Ainda não foi executado teste autenticado com uma conta real de motorista nem teste visual em aparelho; esses permanecem como critérios de aceitação antes da produção.
+
+
+## Artefato SQL preparado
+
+Foi criado `docs/sql/PRODUCAO_RUNTIME_ALIGNMENT.sql` como rascunho de migration incremental. Ele:
+- adiciona apenas os campos ausentes de timestamps/retornos;
+- habilita o perfil motorista sem vínculo de mecânico;
+- cria a configuração de motorista com acesso exclusivo de `service_role`;
+- atualiza o verificador de usuário ativo para bloquear acesso direto do perfil motorista;
+- cria RPCs do Vault e validação de sessão com permissões restritas a `service_role`;
+- não cria extensões nem agenda cron e não contém URL/chave de projeto.
+
+O script foi executado no Supabase de teste dentro de uma transação encerrada com `ROLLBACK`. A execução passou sem erro; nenhuma alteração foi persistida por esse ensaio. Isso valida a sintaxe/compatibilidade básica com o estado atual do teste, mas não substitui a revisão final nem o teste em uma cópia isolada da produção.
+
+Para o agendamento de produção, `project_url` e `publishable_key` devem ser criados como secrets independentes no Vault por procedimento administrativo seguro. Os RPCs do rascunho aceitam somente os dois nomes de segredo de senha/cron; não ampliar essa lista nem expor valores no repositório.
