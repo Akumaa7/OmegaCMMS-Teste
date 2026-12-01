@@ -267,6 +267,34 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .cost-value{color:var(--ok);font-variant-numeric:tabular-nums}
  .vehicle-side .bd{max-width:100%;white-space:nowrap;display:inline-flex;align-items:center;line-height:1.2;font-size:11px;padding:3px 7px;letter-spacing:-.02em}.vehicle-side{min-width:0}.vehicle-card{min-width:0}@media(max-width:520px){.vehicle-side .bd{white-space:nowrap;font-size:10px;padding:3px 6px}}
  .case-flow{position:relative;display:flex;flex-direction:column;gap:0;margin:16px 0 8px;padding-left:3px}.case-flow-item{position:relative;display:block;width:100%;padding:0;text-align:left;color:var(--ink);background:var(--sf);border:1px solid var(--ln);border-radius:12px;margin:0 0 9px;overflow:hidden}.case-flow-item>summary{list-style:none;display:grid;grid-template-columns:18px minmax(0,1fr) 14px;gap:10px;padding:12px 10px;cursor:pointer;align-items:start}.case-flow-item>summary::-webkit-details-marker{display:none}.case-flow-item>summary:active{background:var(--bg)}.case-flow-content{display:flex;flex-direction:column;gap:4px;min-width:0}.case-flow-content b{font-size:13px}.case-flow-content small{font-size:11px;color:var(--mu)}.case-flow-content>span{font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.case-flow-content em{font-style:normal;font-size:12px;font-weight:650;color:var(--mu)}.case-flow-dot{width:10px;height:10px;border-radius:50%;margin-top:3px;background:var(--mu);box-shadow:0 0 0 4px var(--bg);z-index:1}.case-flow-dot.original{background:var(--pr)}.case-flow-dot.resolved{background:#239b70}.case-flow-dot.reopen{background:#d18a27}.case-flow-arrow{font-size:18px;color:var(--mu);align-self:center;transition:transform .2s}.case-flow-item[open] .case-flow-arrow{transform:rotate(180deg)}.case-flow-item.reopened{border-color:color-mix(in srgb,#d18a27 30%,var(--ln))}.case-flow-extra{padding:0 14px 13px 38px;border-top:1px solid var(--ln);font-size:13px;line-height:1.5}.case-flow-extra p{margin:8px 0}.case-flow-extra h4{font-size:13px;margin:12px 0 6px}.case-dialog .detail-dialog-head{align-items:flex-start}
+
+/* Acabamento visual: toque discreto, transições suaves e sanfonas estáveis */
+button,summary,[role="button"]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,summary{-webkit-user-select:none;user-select:none}
+button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
+::selection{background:color-mix(in srgb,var(--pr) 22%,transparent);color:inherit}
+button{transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .2s,border-color .2s,box-shadow .22s,color .2s}
+button:active{transform:scale(.985)}
+.card,.vehicle-hero,.vehicle-section,.flow-card,.history-card,.os{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.vehicle-hero,.vehicle-section,.flow-card{animation:softEnter .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*35ms)}
+@keyframes softEnter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.case-flow-item{transition:border-color .22s ease,box-shadow .22s ease,background-color .22s ease}
+.case-flow-item>summary{transition:background-color .2s ease,padding .2s ease}
+.case-flow-item>summary:active{background:color-mix(in srgb,var(--pr) 5%,var(--sf))}
+.case-flow-item[open]{box-shadow:0 5px 18px #0000000b;border-color:color-mix(in srgb,var(--pr) 25%,var(--ln))}
+.case-flow-extra{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.2,.8,.2,1),opacity .25s ease;border-top:0 solid var(--ln);opacity:0}
+.case-flow-item[open] .case-flow-extra{grid-template-rows:1fr;opacity:1;border-top-width:1px}
+.case-flow-inner{min-height:0;overflow:hidden;padding:0 14px 0 38px;transition:padding .3s ease}
+.case-flow-item[open] .case-flow-inner{padding-top:10px;padding-bottom:13px}
+.case-flow-extra p{animation:accordionText .3s ease both}
+@keyframes accordionText{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.os-origin-accordion,.compact-accordion{transition:border-color .22s ease,box-shadow .22s ease}
+.os-origin-accordion>summary{transition:color .2s ease,background-color .2s ease}
+.os-origin-accordion[open]{border-color:color-mix(in srgb,var(--pr) 25%,var(--ln));box-shadow:0 4px 14px #00000009}
+.os-origin-accordion .accordion-extra{animation:accordionText .28s ease both}
+.history-card:active,.flow-card:active,.vehicle-card:active{transform:scale(.992)}
+nav button[aria-current="page"]{box-shadow:0 3px 10px #00000012}
+@media(prefers-reduced-motion:reduce){.vehicle-hero,.vehicle-section,.flow-card,.case-flow-extra,.case-flow-inner,.os-origin-accordion .accordion-extra{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -386,19 +414,20 @@ async function run(o){
  const r=o.op==='del'?await sb.from(o.t).delete().eq('id',o.id):await sb.from(o.t).upsert(o.row);if(r.error)throw r.error}
 async function sync(manual){
  if(P.role==='motorista')return false;
- if(busy)return false;let queueDone=false;busy=true;paint();
+ if(busy)return false;let queueDone=false,dadosMudaram=false;busy=true;paint();
  try{
   if(!sb||!P.user)throw new Error('Supabase não configurado ou sem login');
   /* sem sessão válida o servidor devolve listas vazias (regra de segurança), e isso apagaria a tela: então nem tenta */
   const ss=await sb.auth.getSession(),ses=ss.data&&ss.data.session;nosess=!ses&&!ss.error;if(!ses||ses.user.id!==P.user)throw new Error('sessão diferente do usuário ativo');
   while(S.q.length){const o=S.q[0];if(o.actor_id!==P.user)throw new Error('Há alterações offline antigas ou de outro usuário. Elas foram preservadas e não serão sincronizadas automaticamente.');await run(o);S.q.shift();save();if(o.t==='anexos'&&o.row)idb('readwrite',s=>s.delete(o.row.id)).catch(()=>{})}
-  queueDone=true;
+  queueDone=true;const snapshotAntes=JSON.stringify(T.map(t=>S[t]));
   for(const t of T){const r=await sb.from(t).select('*');if(r.error){if(t==='anexos'&&['PGRST205','42P01'].includes(r.error.code))continue;throw r.error}
    S[t]=r.data; /* mantém o que foi criado ou apagado enquanto a leitura estava em andamento */
    S.q.forEach(o=>{if(o.t!==t||o.op==='rm')return;if(o.op==='del')S[t]=S[t].filter(x=>x.id!==o.id);else{const i=S[t].findIndex(x=>x.id===o.row.id);i<0?S[t].push(o.row):S[t][i]=o.row}})}
+  dadosMudaram=snapshotAntes!==JSON.stringify(T.map(t=>S[t]));
   await carregarUrlsFotos();save();online=true;dbold=false;if(manual)toast('Sincronizado com o Supabase')
  }catch(e){online=false;dbold=DBERR.includes(e&&e.code);if(manual)toast(nosess?'Sessão expirada. Toque em Sair e entre de novo para sincronizar.':dbold?'O banco do Supabase está desatualizado. Rode o supabase-setup.sql no SQL Editor.':'Servidor indisponível. Seus dados seguem salvos neste aparelho.')}
- busy=false;paint();if(P.user&&!D.open&&!typing())renderMain(false);if(online&&S.q.length)setTimeout(()=>sync(),300);return queueDone}
+ busy=false;paint();if(dadosMudaram&&P.user&&!D.open&&!typing())renderMain(false);if(online&&S.q.length)setTimeout(()=>sync(),300);return queueDone}
 function paint(){const p=$('#pill');if(!p)return;const n=S.q.length;
  p.className='pill'+(busy?' busy':'');p.title=dbold?'Rode o supabase-setup.sql no SQL Editor do Supabase':nosess?'Sessão expirada: toque em Sair e entre de novo':online?'Conectado ao Supabase':'Sem conexão com o servidor Supabase';
  p.innerHTML=`<span class="dot ${online?'on':'off'}"></span>${busy?'Sincronizando':nosess?'Sem login':dbold?'Banco desatualizado':online?'Online':'Offline'}${n?', '+n+' pendente'+(n>1?'s':''):''}<button data-a="sync" aria-label="Sincronizar agora"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></button>`}
@@ -746,9 +775,12 @@ function motoristaVeiculo(){
 }
 function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, modelo, marca ou setor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
 function motoristasView(){return view.id?motoristaVeiculo():motoristasLista()}
+const accordionOpen=new Set();
+document.addEventListener('toggle',e=>{const d=e.target;if(d instanceof HTMLDetailsElement&&d.dataset.accordionKey){if(d.open)accordionOpen.add(d.dataset.accordionKey);else accordionOpen.delete(d.dataset.accordionKey)}},true);
+function restoreAccordions(root){root.querySelectorAll('details[data-accordion-key]').forEach(d=>{if(accordionOpen.has(d.dataset.accordionKey))d.open=true})}
 function renderMain(anim){const M=$('#main');if(!M)return;M.className=anim?'in':'';
- if(P.role==='motorista'){M.innerHTML=motoristasView();return}
- M.innerHTML=view.tab==='vei'?(view.id?veiDet():veiLista()):view.tab==='os'?osLista():view.tab==='pn'?painel():view.tab==='usuarios'?usuariosView():equipe()}
+ if(P.role==='motorista'){M.innerHTML=motoristasView();restoreAccordions(M);return}
+ M.innerHTML=view.tab==='vei'?(view.id?veiDet():veiLista()):view.tab==='os'?osLista():view.tab==='pn'?painel():view.tab==='usuarios'?usuariosView():equipe();restoreAccordions(M)}
 addEventListener('popstate',()=>{if(view.id){view.id=null;view.ex={};renderMain(true);scrollTo(0,0)}});
 
 function match(v,q){const t=[v.placa,v.chassi,v.marca,v.modelo,v.ano,v.cor,v.setor].join(' ');return norm(t).includes(norm(q))||(flat(q)&&flat(t).includes(flat(q)))}
@@ -826,7 +858,7 @@ function timelineChamado(ordens,revisoes){
    const fotos=[...new Map([...fotosDe(a=>a.revisao_id===r.id),...fotosDe(a=>a.os_id===o?.id&&a.etapa==='resposta')].map(a=>[a.id||a.caminho||a.url,a])).values()];
    conteudo=`<p><b>O que foi feito:</b> ${scan(textoCorrecao(r,o)).h}</p><p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Quilometragem:</b> ${fk(r.km)}</p>${r.custo&&Number(r.custo)>0?`<p><b>Custo:</b> ${fm(r.custo)}</p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${fotos.length?`<h4>Fotos da correção</h4>${galeria(fotos)}`:''}`;
   }
-  return `<details class="case-flow-item ${classe}"><summary><span class="case-flow-dot ${dot}"></span><span class="case-flow-content"><b>${titulo}</b><small>${quando}${ev.tipo==='rev'&&r.km?' · '+fk(r.km):''}</small><span>${scan(resumo).h}</span>${ev.tipo==='rev'&&r.custo&&Number(r.custo)>0?`<em>${fm(r.custo)}</em>`:''}</span><span class="case-flow-arrow">⌄</span></summary><div class="case-flow-extra">${conteudo}</div></details>`;
+  return `<details class="case-flow-item ${classe}" data-accordion-key="${ev.tipo}:${ev.id||r?.id||o.id}"><summary><span class="case-flow-dot ${dot}"></span><span class="case-flow-content"><b>${titulo}</b><small>${quando}${ev.tipo==='rev'&&r.km?' · '+fk(r.km):''}</small><span>${scan(resumo).h}</span>${ev.tipo==='rev'&&r.custo&&Number(r.custo)>0?`<em>${fm(r.custo)}</em>`:''}</span><span class="case-flow-arrow">⌄</span></summary><div class="case-flow-extra"><div class="case-flow-inner">${conteudo}</div></div></details>`;
  }).join('')}</div>`;
 }
 function detalheOS(o){
@@ -838,17 +870,9 @@ function detalheOS(o){
 
 function detalheRevisao(r){
  const o=r.os_id&&S.ordens_servico.find(x=>x.id===r.os_id),v=S.veiculos.find(x=>x.id===r.veiculo_id);
- const fotosRev=fotosDe(a=>a.revisao_id===r.id),fotosOS=o?fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura'):[];
- const fotosResposta=o?fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta'):[];
- const chavesFoto=a=>a.id||a.caminho||a.url;
- const fotosCorrecao=[...new Map([...fotosRev,...fotosResposta].map(a=>[chavesFoto(a),a])).values()];
- const problema=scan(o?.descricao||'').h,correcao=scan(textoCorrecao(r,o)).h;
- const quando=dataHoraEvento(r.registrada_em,r.data),abertura=o?dataHoraEvento(o.aberta_em,o.data):'';
- const custo=r.custo!==''&&r.custo!=null&&Number(r.custo)>0?fm(r.custo):'';
- modal(`<div class="detail-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${o?'CORREÇÃO DE ORDEM DE SERVIÇO':'REGISTRO DE REVISÃO'}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
- ${o?`<details class="os-origin-accordion compact-accordion"><summary><span class="accordion-label">Problema informado</span><span class="accordion-description">${problema}</span><span class="mu accordion-date">Aberta em ${abertura}</span></summary><section class="accordion-extra"><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p>${o.categoria?`<p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Outra')}</p>`:''}${fotosOS.length?`<h4>Fotos do problema</h4>${galeria(fotosOS)}`:''}</section></details>`:''}
- <details class="os-origin-accordion compact-accordion correction-accordion"><summary><span class="accordion-label">${o?'O que foi feito para corrigir':'Descrição da revisão'}</span><span class="accordion-description">${correcao}</span><span class="mu accordion-date">${quando}</span></summary><section class="accordion-extra"><p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Quilometragem:</b> ${fk(r.km)}</p>${custo?`<p><b>Custo:</b> <strong class="cost-value">${custo}</strong></p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}</section></details>
- ${fotosCorrecao.length?`<section class="detail-block always-visible-photos"><h4>Fotos da correção</h4>${galeria(fotosCorrecao)}</section>`:''}
+ const titulo=o?'HISTÓRICO DA CORREÇÃO':'HISTÓRICO DA REVISÃO';
+ modal(`<div class="detail-dialog case-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${titulo}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3><p class="mu">${dataHoraEvento(r.registrada_em,r.data)} · ${fk(r.km)}</p></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
+ ${timelineChamado(o?[o]:[],[r])}
  ${o&&o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button><button class="btn pri" data-a="reabrirOS" data-p="${o.id}">Reabrir OS</button></div>`:''}</div>`)
 }
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
