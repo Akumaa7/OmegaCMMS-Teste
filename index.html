@@ -490,16 +490,21 @@ function cadeias(vid){const os=S.ordens_servico.filter(o=>o.veiculo_id===vid),us
  E.forEach(e=>{const k=rt(e);G.set(k,[...(G.get(k)||[]),e])});
  return[...G.values()].filter(g=>g.length>1).map(g=>g.sort((a,b)=>ed(a).localeCompare(ed(b))||(a.r?0:1)-(b.r?0:1))).sort((a,b)=>ed(b[b.length-1]).localeCompare(ed(a[a.length-1])))}
 function textoCorrecao(r,o){let d=String(r?.descricao||'').trim();if(o&&d.startsWith('Resposta à OS:')){d=d.slice('Resposta à OS:'.length).trim();const base=String(o.descricao||'').trim();if(base&&norm(d).startsWith(norm(base)))d=d.slice(base.length).trim()}return d||String(r?.descricao||'')}
-function fluxo(vid){return cadeias(vid).map(g=>{
+function fluxo(vid){
+ const grupos=cadeias(vid),ids=new Set(grupos.flatMap(g=>g.map(e=>e.o?.id).filter(Boolean)));
+ const isolados=S.ordens_servico.filter(o=>o.veiculo_id===vid&&!ids.has(o.id)).map(o=>[{o,r:null}]);
+ const todos=[...grupos,...isolados].sort((a,b)=>{const x=a.flatMap(e=>[e.o?.aberta_em||e.o?.data,e.r?.registrada_em||e.r?.data]).filter(Boolean).sort().at(-1)||'',y=b.flatMap(e=>[e.o?.aberta_em||e.o?.data,e.r?.registrada_em||e.r?.data]).filter(Boolean).sort().at(-1)||'';return String(y).localeCompare(String(x))});
+ return todos.map(g=>{
  const os=[...new Map(g.map(e=>e.o).filter(Boolean).map(o=>[o.id,o])).values()],revs=g.map(e=>e.r).filter(Boolean);
  const open=os.some(o=>o.status==='aberta'),first=os[0],last=[...revs].sort(ordenarHistorico)[0],title=first?scan(first.descricao).h:'Problema registrado';
- const state=open?'Ainda não corrigido':last?'Corrigido em '+fd(last.data):'Aguardando correção';
+ const state=open?'Ainda não corrigido':last?'Corrigido em '+fd(last.data):'Resolvido';
  return`<section class="flow-card ${open?'pending':'resolved'}">
-  <div class="flow-card-top"><b>${open?'Problema em aberto':last?'Problema corrigido':'Registro relacionado'}</b><em class="bd b-${open?'er':'ok'}">${open?'Pendente':'Resolvido'}</em></div>
+  <div class="flow-card-top"><b>${open?'Problema em aberto':last?'Problema corrigido':'Ordem de serviço'}</b><em class="bd b-${open?'er':'ok'}">${open?'Pendente':'Resolvido'}</em></div>
   <div class="flow-problem"><small>Descrição original</small>${title}</div>
   <div class="flow-foot">${os.length} ${os.length===1?'OS':'OSs'} · ${revs.length} ${revs.length===1?'revisão':'revisões'} · ${state}</div>
   ${timelineChamado(os,revs)}
- </section>`}).join('')}
+ </section>`}).join('')
+}
 const catChips=sel=>`<fieldset><legend>Categoria do problema</legend><div class="cg">${S.categorias.map(c=>`<label class="ch" style="--c:${esc(c.cor)}"><input type="radio" name="cat" value="${c.id}" ${c.id===sel?'checked':''}>${esc(c.nome)}</label>`).join('')}<label class="ch"><input type="radio" name="cat" value="x" ${sel==='x'?'checked':''}>Outro</label></div><p class="mu" id="dica" style="margin:0;font-size:14px;min-height:1px"></p></fieldset>`;
 /* pergunta "é o mesmo problema?" + selo de ocorrência + causa raiz, conforme veículo e categoria escolhidos */
 function rbox(f){const b=$('#rb');if(!b||!f.cat)return;
