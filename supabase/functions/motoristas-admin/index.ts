@@ -103,12 +103,13 @@ Deno.serve(async(req)=>{
  try{
   if(cronCall){const {data:cfg}=await admin.from("omega_motoristas_config").select("senha_expira_em").eq("singleton",true).maybeSingle();if(cfg?.senha_expira_em&&new Date(cfg.senha_expira_em).getTime()>Date.now())return json({success:true,skipped:true,expires_at:cfg.senha_expira_em});}
   if(action==="setup"||action==="rotate"){
-   const existing=await admin.from("omega_acessos").select("user_id").eq("usuario","motoristas").maybeSingle();
-   const result=await generate();
    if(action==="setup"){
     const cron=rand(40);
     const {error}=await admin.rpc("omega_motoristas_set_secret",{p_name:"omega_motoristas_cron_secret",p_secret:cron});
-    if(error)return json({error:"Conta criada, mas não foi possível configurar o agendamento. Contate o administrador."},500);
+    if(error)return json({error:"Não foi possível preparar o segredo do agendamento. A conta não foi alterada."},500);
+   }
+   const result=await generate();
+   if(action==="setup"){
     return json({success:true,password:result.password,expires_at:result.expires,username:"motoristas",schedule:"A configuração do agendamento será verificada pelo servidor."});
    }
    return json({success:true,...(cronCall?{}:{password:result.password}),expires_at:result.expires});
