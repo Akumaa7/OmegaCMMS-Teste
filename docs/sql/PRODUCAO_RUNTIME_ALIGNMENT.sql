@@ -55,6 +55,25 @@ BEGIN
 END
 $constraint$;
 
+-- Integridade: somente motorista pode ficar sem vínculo de mecânico.
+DO $profile_link$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.omega_acessos'::regclass
+      AND conname='omega_acessos_perfil_vinculo_check'
+  ) THEN
+    ALTER TABLE public.omega_acessos
+      ADD CONSTRAINT omega_acessos_perfil_vinculo_check
+      CHECK (
+        (tipo_perfil='motorista' AND mecanico_id IS NULL)
+        OR
+        (tipo_perfil IN ('mecanico','administrador') AND mecanico_id IS NOT NULL)
+      );
+  END IF;
+END
+$profile_link$;
+
 CREATE TABLE IF NOT EXISTS public.omega_motoristas_config (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -63,6 +82,13 @@ CREATE TABLE IF NOT EXISTS public.omega_motoristas_config (
 );
 
 ALTER TABLE public.omega_motoristas_config ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX IF NOT EXISTS omega_motoristas_config_user_id_idx
+  ON public.omega_motoristas_config(user_id);
+CREATE INDEX IF NOT EXISTS ordens_servico_retorno_de_idx
+  ON public.ordens_servico(retorno_de);
+CREATE INDEX IF NOT EXISTS revisoes_retorno_de_idx
+  ON public.revisoes(retorno_de);
 REVOKE ALL ON public.omega_motoristas_config FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.omega_motoristas_config TO service_role;
 
