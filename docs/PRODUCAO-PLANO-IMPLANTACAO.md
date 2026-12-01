@@ -397,3 +397,16 @@ A leitura do frontend e da Edge Function confirmou:
 - a tela de motorista não recebe a senha; a consulta de senha é restrita à função administrativa `motoristas-admin`.
 
 Ainda falta o teste real no aparelho e com token de login emitido pelo Supabase. A revisão de código e a simulação de RLS não substituem esse teste.
+
+
+## Conferência final do agendamento e limitações do plano — 30/11/2026
+
+- O job de teste `omega-motoristas-password-rotation` permanece ativo como ID 5, frequência horária.
+- A última execução automática consultada no histórico do pg_cron terminou com status `succeeded`.
+- A execução manual de assinatura válida continuou retornando `skipped=true`; a senha não foi trocada.
+- O comando do job lê o segredo do Vault e envia assinatura; a consulta confirmou que não envia o cabeçalho antigo de segredo compartilhado.
+- No projeto de produção, `cron.job` e `net._http_response` não existem; as extensões `pg_cron` e `pg_net` ainda não estão instaladas. Vault e pgcrypto já estão instalados, com pgcrypto no schema `extensions`. Nenhum job de rotação foi criado em produção.
+
+A organização Supabase está no plano **Free**. A documentação oficial informa que a proteção contra senhas vazadas (Have I Been Pwned) está disponível no plano Pro ou superior. Portanto, o aviso `Leaked Password Protection Disabled` não pode ser corrigido nas configurações atuais sem upgrade. A senha automática dos motoristas é gerada aleatoriamente e longa; para senhas manuais de funcionários, continuar usando senhas fortes e não reutilizadas. Referência: https://supabase.com/docs/guides/auth/password-security
+
+O aviso de múltiplas policies SELECT em `mecanicos` é de desempenho, não uma permissão extra para motoristas: as duas policies combinam as condições de leitura e não foram alteradas sem necessidade. Os índices de FKs foram adicionados ao rascunho incremental; os avisos atuais permanecem até uma migration real ser aplicada, o que ainda depende do processo de implantação versionado.
