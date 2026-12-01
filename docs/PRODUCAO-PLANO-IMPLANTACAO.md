@@ -460,3 +460,26 @@ Por isso, não existe um snapshot restaurável pronto para esta implantação. O
 4. conferência de integridade dos arquivos e referências do Storage.
 
 A ferramenta de execução desta sessão não oferece `pg_dump`, acesso ao pooler com senha do banco, nem exportação/restore de Storage. Não vou declarar backup realizado nem liberar a migration de produção sem isso.
+
+
+## Decisão de implantação: permanecer no plano Free
+
+Decisão do responsável pelo projeto em 30/11/2026: manter a organização Supabase no plano Free. Não solicitar upgrade para Pro.
+
+A estratégia de proteção será backup manual, mantido fora do Supabase, antes de qualquer mudança em produção. A sequência obrigatória passa a ser:
+
+1. Gerar exportação lógica do banco com Supabase CLI `db dump` (roles, schema e dados), usando a connection string do banco de produção. Guardar os arquivos fora do repositório e sem expor credenciais.
+2. Exportar separadamente todos os objetos do bucket privado `os-fotos`. O dump SQL contém apenas metadados do Storage, não os arquivos binários.
+3. Conferir tamanho, integridade e contagem dos arquivos exportados.
+4. Testar restauração em um PostgreSQL/projeto isolado, sem tocar no banco de produção.
+5. Só depois revisar e executar a migration de produção, com plano de rollback e janela de manutenção.
+
+A documentação oficial do Supabase confirma que projetos Free não recebem backups automáticos e recomenda exportações regulares via Supabase CLI. Também confirma que os objetos do Storage não são incluídos nos backups de banco:
+- https://supabase.com/kb/faqs/platform/free-plan-backups
+- https://supabase.com/docs/guides/platform/backups
+
+### Ação externa necessária
+
+O assistente não tem acesso ao shell do notebook do responsável, à senha de conexão do banco de produção, nem a um mecanismo de exportação binária do Storage nesta sessão. Esses dados não devem ser enviados no chat. Para continuar, o responsável precisará executar o backup no notebook Debian com as credenciais inseridas localmente, sem colocá-las no GitHub ou na conversa, e disponibilizar os arquivos resultantes em local seguro para conferência.
+
+Até essa confirmação, produção permanece bloqueada e intocada. O plano Free é mantido.
