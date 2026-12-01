@@ -147,7 +147,7 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.draw path{stroke-dashoffset:0!important;fill-opacity:1!important}}
 
 /* Repaginação da área de veículos */
-.os-list-card{cursor:pointer;position:relative;align-items:flex-start}.os-list-card .vehicle-main{min-width:0}.os-list-card .vehicle-meta{grid-template-columns:minmax(0,1fr) minmax(0,.7fr)}.os-list-card .vehicle-meta b{white-space:normal}.os-list-card .os-list-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;grid-column:1/-1;width:100%;padding-top:9px;border-top:1px solid var(--line)}.os-list-card .vehicle-side{align-items:flex-end}.existing-os-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}.existing-os-photo{position:relative;display:flex;flex-direction:column;gap:5px;min-width:0}.existing-os-photo img{width:100%;height:88px;object-fit:cover;border-radius:9px}.existing-os-photo span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.existing-os-photo button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:28px;height:28px;background:#9b2424;color:white;font-size:20px;line-height:1;cursor:pointer}.os-filters{gap:7px}@media(max-width:520px){.os-list-card{display:grid;grid-template-columns:auto 1fr;gap:10px}.os-list-card .vehicle-side{grid-column:1/-1;align-items:flex-start;flex-direction:row;flex-wrap:wrap}.os-list-card .os-list-actions{justify-content:flex-start}.os-list-card .vehicle-meta{grid-template-columns:1fr}}.vehicle-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;padding:14px 16px;margin:0 0 10px;text-align:left;color:var(--ink);background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--ln);border-radius:14px;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s}
+.os-list-card{cursor:pointer;position:relative;align-items:start;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}.os-list-card>.vehicle-plate{grid-column:1/-1;justify-content:flex-start;min-width:0}.os-list-card .vehicle-main{grid-column:1;grid-row:2;min-width:0;width:100%}.os-list-card .vehicle-main>strong,.os-list-card .vehicle-sub,.os-list-card .vehicle-meta,.os-list-card .vehicle-meta>span,.os-list-card .vehicle-meta b{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4}.os-list-card .vehicle-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.os-list-card .vehicle-side{grid-column:2;grid-row:2;min-width:0;max-width:140px;align-items:flex-end;gap:6px}.os-list-card .os-list-actions{grid-column:1/-1;min-width:0}.os-list-card .os-list-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;grid-column:1/-1;width:100%;padding-top:9px;border-top:1px solid var(--line)}.os-list-card .vehicle-side{align-items:flex-end}.existing-os-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}.existing-os-photo{position:relative;display:flex;flex-direction:column;gap:5px;min-width:0}.existing-os-photo img{width:100%;height:88px;object-fit:cover;border-radius:9px}.existing-os-photo span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.existing-os-photo button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:28px;height:28px;background:#9b2424;color:white;font-size:20px;line-height:1;cursor:pointer}.os-filters{gap:7px}@media(max-width:520px){.os-list-card{grid-template-columns:minmax(0,1fr);gap:9px}.os-list-card>.vehicle-plate,.os-list-card .vehicle-main,.os-list-card .vehicle-side,.os-list-card .os-list-actions{grid-column:1;grid-row:auto}.os-list-card .vehicle-side{max-width:none;align-items:flex-start;flex-direction:row;flex-wrap:wrap}.os-list-card .vehicle-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.os-list-card .os-list-actions{justify-content:flex-start}}.vehicle-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;padding:14px 16px;margin:0 0 10px;text-align:left;color:var(--ink);background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--ln);border-radius:14px;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s}
 .vehicle-card:hover{transform:translateY(-2px);box-shadow:0 7px 20px #00000012}
 .vehicle-card.venc{border-left-color:var(--er)}.vehicle-card.prox{border-left-color:#e0a400}.vehicle-card.ok{border-left-color:var(--ok)}
 .vehicle-plate{display:flex;align-items:center;justify-content:center;min-width:108px}
@@ -295,6 +295,25 @@ button:active{transform:scale(.985)}
 .history-card:active,.flow-card:active,.vehicle-card:active{transform:scale(.992)}
 nav button[aria-current="page"]{box-shadow:0 3px 10px #00000012}
 @media(prefers-reduced-motion:reduce){.vehicle-hero,.vehicle-section,.flow-card,.case-flow-extra,.case-flow-inner,.os-origin-accordion .accordion-extra{animation:none!important;transition:none!important}}
+
+/* Interação sem realce azul do navegador em qualquer área tocável */
+*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}
+html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webkit-tap-highlight-color:transparent!important}
+::selection{background:transparent;color:inherit}
+[data-a],.vehicle-card,.os,.flow-card,.history-card,summary,button,a{-webkit-tap-highlight-color:transparent!important;outline-color:transparent}
+[data-a]:focus:not(:focus-visible),.vehicle-card:focus:not(:focus-visible),.os:focus:not(:focus-visible){outline:none;box-shadow:none}
+/* Sanfona dos dados do veículo: expansão/recolhimento com altura e conteúdo suaves */
+.vehicle-spec-accordion{overflow:hidden;border:1px solid var(--ln);border-radius:12px;margin:12px 0;padding:0 12px;background:var(--bg)}
+.vehicle-spec-accordion>summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:12px 24px 12px 2px;cursor:pointer;list-style:none;position:relative}
+.vehicle-spec-accordion>summary::-webkit-details-marker{display:none}
+.vehicle-spec-accordion>summary::after{content:'⌄';position:absolute;right:3px;top:9px;font-size:20px;color:var(--mu);transform:rotate(0);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.vehicle-spec-accordion[open]>summary::after{transform:rotate(180deg)}
+.vehicle-spec-accordion .accordion-extra{display:grid;grid-template-rows:0fr;opacity:0;padding:0 2px;transition:grid-template-rows .38s cubic-bezier(.2,.8,.2,1),opacity .28s ease,padding .32s ease}
+.vehicle-spec-accordion[open] .accordion-extra{grid-template-rows:1fr;opacity:1;padding:0 2px 12px}
+.vehicle-spec-inner{min-height:0;overflow:hidden}
+.vehicle-spec-accordion .vehicle-specs{transform:translateY(-5px);opacity:.65;transition:transform .34s ease,opacity .3s ease;padding-top:5px}
+.vehicle-spec-accordion[open] .vehicle-specs{transform:translateY(0);opacity:1}
+@media(prefers-reduced-motion:reduce){.vehicle-spec-accordion>summary::after,.vehicle-spec-accordion .accordion-extra,.vehicle-spec-accordion .vehicle-specs{transition:none}}
 </style>
 </head>
 <body>
@@ -890,16 +909,15 @@ function veiDet(){
   <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
    <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO CADASTRADO</span><h2><span>${esc(v.marca)}</span> <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(oa)}${vBadge(v.id)}</div></div>
   </div>
-  <details class="compact-accordion vehicle-spec-accordion" data-accordion-key="vehicle-specs:${v.id}"><summary><b>Dados do veículo</b><span class="mu" style="margin-left:8px;font-size:12px">${esc(v.ano)||'—'} · ${esc(v.cor)||'Cor não informada'}</span></summary><div class="accordion-extra"><div class="vehicle-specs">
+  <details class="compact-accordion vehicle-spec-accordion" data-accordion-key="vehicle-specs:${v.id}"><summary><b>Dados do veículo</b><span class="mu" style="margin-left:8px;font-size:12px">${esc(v.ano)||'—'} · ${esc(v.cor)||'Cor não informada'}</span></summary><div class="accordion-extra"><div class="vehicle-spec-inner"><div class="vehicle-specs">
    <div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div>
    <div><small>Quilometragem</small><strong>${fk(i.km)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div>
    <div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div>
    <div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${i.pk||i.pd?[i.pk?'aos '+fk(i.pk):'',i.pd?'em '+fd(i.pd):''].filter(Boolean).join(' ou '):'Não definida'}</strong></div>
-  </div></div></details>
+  </div></div></div></details>
   <div class="vehicle-actions"><button class="btn sm" data-a="editar" data-p="${v.id}">Editar veículo</button><button class="btn sm dg" data-a="excluir" data-p="${v.id}">Excluir veículo</button></div>
  </section>
- <section class="card vehicle-section" style="--i:2"><div class="hd" style="justify-content:space-between"><div><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${oa.length?oa.length+' OS em aberto':'Nenhuma OS em aberto'}</p></div><button class="btn sm pri" data-a="novaOS" data-p="${v.id}">Abrir OS</button></div>${oa.length?oa.map(osItem).join(''):'<p class="mu" style="margin:8px 0 0">Nenhuma OS aberta para este veículo.</p>'}</section>
- ${fluxo(v.id)}<div class="hd vehicle-history-heading" style="justify-content:space-between;--i:3"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${i.rs.length} registros</p></div><button class="btn pri" data-a="novaRev" data-p="${v.id}">Nova revisão</button></div>
+ <section class="card vehicle-section" style="--i:2"><div class="hd" style="justify-content:space-between"><div><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${oa.length?oa.length+' OS em aberto':'Nenhuma OS em aberto'}</p></div><button class="btn sm pri" data-a="novaOS" data-p="${v.id}">Abrir OS</button></div>${oa.length?'<p class="mu vehicle-section-sub" style="margin-top:8px">Acompanhe o problema em aberto abaixo.</p>':'<p class="mu" style="margin:8px 0 0">Nenhuma OS aberta para este veículo.</p>'}${fluxo(v.id)}</section><div class="hd vehicle-history-heading" style="justify-content:space-between;--i:3"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${i.rs.length} registros</p></div><button class="btn pri" data-a="novaRev" data-p="${v.id}">Nova revisão</button></div>
  <div style="--i:4">${histCtl(i)}<div id="hl">${histList(i,false)}</div></div>
  `
 }
