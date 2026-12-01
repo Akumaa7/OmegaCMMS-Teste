@@ -255,3 +255,16 @@ Deploy confirmado no Supabase de teste: `motoristas-admin` versão 7, ativa. Fon
 Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/67c0c7d25c2c3383c11596b8eaa27104e5bfc0aa
 
 Limite do teste: o deploy confirmou compilação/ativação, mas não foi feita uma falha artificial no Vault/Auth nem uma rotação real com credenciais de motorista. Antes de produção, esses cenários precisam ser exercitados com uma conta de teste controlada.
+
+
+## Artefato de agendamento de produção
+
+Foi criado `docs/sql/PRODUCAO_MOTORISTAS_CRON.sql`. O script:
+- exige que `pg_cron`, `pg_net` e Vault já estejam disponíveis;
+- exige os três secrets de produção (`project_url`, `publishable_key`, `omega_motoristas_cron_secret`) sem revelar seus valores;
+- substitui somente um job anterior com o mesmo nome, usando `cron.unschedule()`;
+- agenda uma verificação horária; a Edge Function só renova a senha quando o prazo de sete dias vence;
+- envia a chave publicável e o segredo de cron lidos do Vault em tempo de execução;
+- não contém URL, chave, senha nem referência fixa ao projeto de teste.
+
+Esse arquivo é um modelo revisado, não foi executado em produção. A extensão `pg_net` tem aviso de segurança no projeto de teste por estar registrada no schema `public`; revisar o schema suportado antes de habilitá-la em produção. O script valida a assinatura da função `net.http_post` antes de agendar.
