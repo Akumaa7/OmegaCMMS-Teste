@@ -296,7 +296,7 @@ A Edge Function `motoristas-admin` foi atualizada para usar `createSupabaseConte
 - a função valida timestamp e HMAC usando segredo guardado no Vault, sem transmitir o segredo permanente;
 - a função continua com `verify_jwt=false`, e `createSupabaseContext` valida o modo `publishable` antes da verificação HMAC.
 
-Deploy confirmado no teste: versão 10, ativa. Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/04703d4fc05fac9c39f92d76c4e0fe31c3931056
+Deploy confirmado no teste: versão 10, ativa. Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/c5c00f9830ba16b337b1984033855d63b170b72b
 
 A documentação do Supabase alerta que `pg_net` mantém temporariamente os cabeçalhos em `net.http_request_queue`. O novo desenho evita colocar o segredo HMAC permanente nessa fila; somente a assinatura com validade curta é armazenada. Papéis com login direto ainda podem ler a fila, por isso o acesso direto ao banco deve continuar restrito. <https://supabase.com/docs/guides/functions/schedule-functions>
 
