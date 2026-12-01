@@ -236,7 +236,7 @@ Resultado: transação concluída sem erro e revertida. A consulta posterior con
 Esse é um dry-run real no schema de produção, não um backup restaurado nem um teste de interface. Ainda são obrigatórios backup restaurável, provisionamento real das Edge Functions e credenciais, testes autenticados e validação final.
 
 
-## Correção de consistência da rotação semanal (versão 7)
+## Histórico: correção de consistência da rotação semanal (versão 7, substituída)
 
 A revisão do código de `motoristas-admin` identificou dois riscos:
 - a senha do Auth podia ser alterada antes de a senha nova ser gravada no Vault/validade, deixando o administrador sem acesso confiável à senha em caso de falha intermediária;
@@ -290,7 +290,7 @@ O dry-run do cron foi repetido após a mudança para HMAC: preflight e agendamen
 
 ## Autenticação service-to-service da rotação (versão 10)
 
-A Edge Function `motoristas-admin` foi atualizada para usar `createSupabaseContext` de `@supabase/server@1` com os modos `auth: ["user","secret"]`:
+A Edge Function `motoristas-admin` foi atualizada para usar `createSupabaseContext` de `@supabase/server@1` com os modos `auth: ["user","publishable"]` e HMAC temporário para o cron:
 - chamadas do painel continuam usando JWT de usuário e verificam Marcos/permissão no banco;
 - chamadas do cron apresentam publishable key no cabeçalho `apikey` e HMAC-SHA256 temporário nos cabeçalhos de assinatura;
 - a função valida timestamp e HMAC usando segredo guardado no Vault, sem transmitir o segredo permanente;
@@ -309,4 +309,16 @@ A chamada de cron não envia mais `omega_motoristas_cron_secret` nem uma secret 
 
 A Edge Function valida a assinatura com Web Crypto, compara em tempo constante e rejeita timestamps com mais de 300 segundos. O segredo HMAC é lido do Vault apenas no banco e dentro da função. A rotação continua idempotente pelo campo `senha_expira_em`.
 
-Foi comparado o HMAC produzido por `extensions.hmac` no Postgres com o HMAC calculado independentemente em Python para o mesmo segredo, timestamp e corpo; os valores coincidiram exatamente. O Supabase confirmou o deploy da versão 10. Ainda falta executar uma chamada autenticada real de cron e testar replay/expiração com uma conta de motorista controlada.
+Foi comparado o HMAC produzido por `extensions.hmac` no Postgres com o HMAC calculado independentemente em Python para o mesmo segredo, timestamp e corpo; os valores coincidiram exatamente. O Supabase confirmou o deploy da versão 10. A chamada real de cron foi executada no teste e respondeu HTTP 200 com `skipped=true`, pois a senha ainda estava válida até 2026-12-07 22:41 UTC. A verificação de timestamp expirado e replay ainda não foi confirmada; não liberar produção até completar esses dois testes.
+
+## Execução real do job HMAC no teste
+
+Depois do deploy v10, o job de teste foi atualizado para a nova assinatura:
+- job `omega-motoristas-password-rotation`, ID 5, ativo, execução horária;
+- URL e publishable key são lidas do Vault em tempo de execução;
+- o comando usa `extensions.hmac` e envia timestamp + assinatura;
+- conferência confirmou `uses_hmac=true`, `sends_signature=true`, `sends_shared_secret=false`;
+- o job não contém URL fixa do projeto no comando;
+- uma execução manual do comando idêntico ao job gerou resposta HTTP 200: `{"success":true,"skipped":true,...}`, porque a senha ainda não havia vencido.
+
+Isso valida a chamada real publishable + HMAC + Vault + pg_net + Edge Function. Não foi feita alteração de senha durante o teste. Os testes de assinatura adulterada, timestamp expirado e replay ainda precisam ser concluídos.
