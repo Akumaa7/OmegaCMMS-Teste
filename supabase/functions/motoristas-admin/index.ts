@@ -28,23 +28,76 @@ Deno.serve(async(req)=>{
   const {data:found,error:findErr}=await admin.from("omega_acessos").select("user_id").eq("usuario","motoristas").maybeSingle();
   if(findErr)throw new Error("Falha ao localizar a conta de motoristas.");
   let userId=found?.user_id;
-  if(!userId){
-   const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{omega_role:"motorista"}});
-   if(error||!data.user)throw new Error("Não foi possível criar a conta de autenticação de motoristas.");
-   userId=data.user.id;
+  let createdUser=false;
+  let oldPassword:string|null=null;
+  let oldAccess:any=null;
+
+  if(userId){
+   const {data:access,error:accessReadErr}=await admin.from("omega_acessos").select("user_id,mecanico_id,tipo_perfil,pode_gerenciar_usuarios,ativo").eq("user_id",userId).maybeSingle();
+   if(accessReadErr||!access)throw new Error("Não foi possível validar o cadastro atual dos motoristas.");
+   if(!access.ativo)throw new Error("A conta de motoristas está desativada. A rotação não irá reativá-la.");
+   oldAccess=access;
+
+   const {data:storedPassword,error:storedErr}=await admin.rpc("omega_motoristas_get_secret",{p_name:"omega_motoristas_password"});
+   if(storedErr)throw new Error("Não foi possível recuperar a senha anterior do Vault. A senha atual não foi alterada.");
+   oldPassword=typeof storedPassword==="string"?storedPassword:null;
+   if(!oldPassword)throw new Error("Não existe senha anterior recuperável no Vault. A rotação foi interrompida sem alterar a conta.");
+
+   const {error:authErr}=await admin.auth.admin.updateUserById(userId,{password});
+   if(authErr)throw new Error("Não foi possível renovar a senha no Auth.");
+
+   const {error:secretErr}=await admin.rpc("omega_motoristas_set_secret",{p_name:"omega_motoristas_password",p_secret:password});
+   if(secretErr){
+    const rollback=await admin.auth.admin.updateUserById(userId,{password:oldPassword});
+    if(rollback.error)throw new Error("Falha ao salvar a senha no Vault e a reversão da senha também falhou. Suspenda o acesso dos motoristas e faça recuperação administrativa.");
+    throw new Error("Falha ao salvar a nova senha no Vault. A senha anterior foi restaurada.");
+   }
+
+   const {error:accessErr}=await admin.from("omega_acessos").update({tipo_perfil:"motorista",mecanico_id:null,pode_gerenciar_usuarios:false}).eq("user_id",userId);
+   if(accessErr){
+    const [secretRollback,authRollback]=await Promise.all([
+     admin.rpc("omega_motoristas_set_secret",{p_name:"omega_motoristas_password",p_secret:oldPassword}),
+     admin.auth.admin.updateUserById(userId,{password:oldPassword})
+    ]);
+    if(secretRollback.error||authRollback.error)throw new Error("Falha ao atualizar o perfil e a reversão automática não foi concluída. Suspenda o acesso e faça recuperação administrativa.");
+    throw new Error("Não foi possível confirmar o perfil de motorista. A senha anterior foi restaurada.");
+   }
+  }else{
+   const {data:created,error:createErr}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{omega_role:"motorista"}});
+   if(createErr||!created.user)throw new Error("Não foi possível criar a conta de autenticação de motoristas.");
+   userId=created.user.id;
+   createdUser=true;
+
    const {error:insertErr}=await admin.from("omega_acessos").insert({user_id:userId,mecanico_id:null,usuario:"motoristas",tipo_perfil:"motorista",pode_gerenciar_usuarios:false,ativo:true});
-   if(insertErr){await admin.auth.admin.deleteUser(userId);throw new Error("Não foi possível registrar o perfil de motorista.");}
-  } else {
-   const {error}=await admin.auth.admin.updateUserById(userId,{password,ban_duration:"none"});
-   if(error)throw new Error("Não foi possível renovar a senha no Auth.");
-   const {error:accessErr}=await admin.from("omega_acessos").update({ativo:true,tipo_perfil:"motorista",mecanico_id:null,pode_gerenciar_usuarios:false}).eq("user_id",userId);
-   if(accessErr)throw new Error("Não foi possível confirmar o perfil de motorista.");
+   if(insertErr){
+    await admin.auth.admin.deleteUser(userId);
+    throw new Error("Não foi possível registrar o perfil de motorista.");
+   }
+
+   const {error:secretErr}=await admin.rpc("omega_motoristas_set_secret",{p_name:"omega_motoristas_password",p_secret:password});
+   if(secretErr){
+    await admin.from("omega_acessos").delete().eq("user_id",userId);
+    await admin.auth.admin.deleteUser(userId);
+    throw new Error("Não foi possível armazenar a senha no Vault. A conta recém-criada foi removida.");
+   }
   }
-  const {error:secretErr}=await admin.rpc("omega_motoristas_set_secret",{p_name:"omega_motoristas_password",p_secret:password});
-  if(secretErr)throw new Error("Senha atualizada, mas falhou o armazenamento seguro. Avise o administrador.");
+
   const expires=new Date(Date.now()+7*24*60*60*1000).toISOString();
   const {error:cfgErr}=await admin.from("omega_motoristas_config").upsert({singleton:true,user_id:userId,senha_expira_em:expires,atualizado_em:new Date().toISOString()},{onConflict:"singleton"});
-  if(cfgErr)throw new Error("Senha salva, mas falhou atualizar a validade.");
+  if(cfgErr){
+   if(createdUser){
+    await admin.from("omega_acessos").delete().eq("user_id",userId);
+    await admin.auth.admin.deleteUser(userId);
+   }else{
+    const [secretRollback,authRollback,accessRollback]=await Promise.all([
+     admin.rpc("omega_motoristas_set_secret",{p_name:"omega_motoristas_password",p_secret:oldPassword!}),
+     admin.auth.admin.updateUserById(userId!,{password:oldPassword!}),
+     admin.from("omega_acessos").update({mecanico_id:oldAccess.mecanico_id,tipo_perfil:oldAccess.tipo_perfil,pode_gerenciar_usuarios:oldAccess.pode_gerenciar_usuarios,ativo:oldAccess.ativo}).eq("user_id",userId!)
+    ]);
+    if(secretRollback.error||authRollback.error||accessRollback.error)throw new Error("Falha ao atualizar a validade e a reversão automática não foi concluída. Suspenda o acesso e faça recuperação administrativa.");
+   }
+   throw new Error("Não foi possível atualizar a validade da senha. A alteração da conta foi revertida.");
+  }
   return {userId,expires,password};
  };
  try{
