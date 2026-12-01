@@ -21,7 +21,8 @@ Deno.serve(async(req)=>{
  let bodyText="",body:any={};
  try{bodyText=await req.text();body=JSON.parse(bodyText)}catch{return json({error:"Solicitação inválida."},400)}
  const action=String(body.action||"");
- if(ctx.authMode==="publishable"){
+ const cronCall=ctx.authMode==="publishable";
+ if(cronCall){
   const timestamp=req.headers.get("x-omega-cron-timestamp")||"";
   const signature=req.headers.get("x-omega-cron-signature")||"";
   const {data:cronSecret,error:secretError}=await admin.rpc("omega_motoristas_get_secret",{p_name:"omega_motoristas_cron_secret"});
