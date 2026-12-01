@@ -442,7 +442,7 @@ async function run(o){
  if(o.op==='fotoDel'){const z=await sb.from('anexos').delete().eq('id',o.id);if(z.error)throw z.error;const check=await sb.from('anexos').select('id').eq('id',o.id).maybeSingle();if(check.error)throw check.error;if(check.data)throw new Error('O servidor não confirmou a remoção da foto.');if(o.path){const rm=await sb.storage.from(BUCKET).remove([o.path]);if(rm.error)throw rm.error}return}
  if(o.t==='anexos'&&o.op==='up'){const b=await idb('readonly',s=>s.get(o.row.id));
   if(b){const r=await sb.storage.from(BUCKET).upload(o.row.caminho,b,{contentType:'image/jpeg',upsert:true});if(r.error)throw r.error}}
- const r=o.op==='del'?await sb.from(o.t).delete().eq('id',o.id):await sb.from(o.t).upsert(o.row);if(r.error)throw r.error}
+ const r=o.op==='del'?await sb.from(o.t).delete().eq('id',o.id):o.t==='revisoes'?await sb.from(o.t).upsert(o.row,{onConflict:'id',ignoreDuplicates:true}):await sb.from(o.t).upsert(o.row);if(r.error)throw r.error}
 async function sync(manual){
  if(P.role==='motorista')return false;
  if(busy)return false;let queueDone=false,dadosMudaram=false;busy=true;paint();
