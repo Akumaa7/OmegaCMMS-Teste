@@ -193,3 +193,26 @@ Os conjuntos de dados não são iguais. A implantação deve alterar somente a e
 - `motoristas-admin`: versão 5, autenticação própria para administrador e segredo de cron; não alterar `verify_jwt=false` sem redesenhar essa autenticação.
 
 Os deploys foram confirmados como ativos pela API do Supabase. Não foi realizado login real automatizado nem teste visual de interface; isso ainda precisa ser feito com credenciais controladas.
+
+
+## Diferença completa de colunas (tabelas operacionais)
+
+A comparação integral das colunas de `veiculos`, `ordens_servico`, `revisoes`, `mecanicos`, `omega_acessos` e `omega_auditoria` não encontrou divergências operacionais além das já listadas:
+- `ordens_servico.aberta_em`, `resolvida_em_hora` e `retornos`;
+- `revisoes.registrada_em`;
+- `omega_acessos.tipo_perfil` e nulabilidade de `mecanico_id`.
+
+As colunas de veículos, revisões, OS e auditoria restantes correspondem. Isso reduz o risco de incompatibilidade de esquema, mas não substitui a comparação de policies, triggers, grants e funções, que continuam sendo validados separadamente.
+
+## Ordem correta para provisionar a rotação
+
+Na produção, o primeiro acionamento autenticado de `motoristas-admin` com ação `setup` cria/renova a conta compartilhada e gera o segredo de cron no Vault. Portanto, a sequência de provisionamento deve ser:
+1. Aplicar a migration incremental.
+2. Implantar as Edge Functions.
+3. Um administrador autorizado executa `setup` uma única vez e guarda a senha exibida em canal seguro.
+4. Criar no Vault os secrets `project_url` e `publishable_key` com valores exclusivos do projeto de produção.
+5. Criar o job `pg_cron` para chamar `motoristas-admin`, lendo a URL, a chave publicável e o segredo de cron do Vault em tempo de execução.
+6. Fazer uma execução controlada, inspecionar `cron.job_run_details` e a resposta HTTP em `net._http_response`, e confirmar que a chamada chegou ao projeto de produção.
+7. Só depois liberar o login do motorista e promover o frontend.
+
+O job deve ser criado via `cron.schedule()` e removido via `cron.unschedule()`; nunca inserir/alterar diretamente `cron.job`. A documentação oficial descreve esse padrão e recomenda Vault para tokens. <https://supabase.com/docs/guides/functions/schedule-functions>
