@@ -322,3 +322,57 @@ Depois do deploy v10, o job de teste foi atualizado para a nova assinatura:
 - uma execução manual do comando idêntico ao job gerou resposta HTTP 200: `{"success":true,"skipped":true,...}`, porque a senha ainda não havia vencido.
 
 Isso valida a chamada real publishable + HMAC + Vault + pg_net + Edge Function. Não foi feita alteração de senha durante o teste. Os testes de assinatura adulterada, timestamp expirado e replay ainda precisam ser concluídos.
+
+
+## Validação adicional de segurança e assinatura HMAC — 30/11/2026
+
+Foram concluídos testes adicionais no projeto de teste, sem alterar o projeto de produção.
+
+### Assinatura e repetição do cron
+
+Foram enviadas quatro requisições reais à Edge Function de teste, passando por `pg_net`, usando a chave publicável e assinaturas HMAC geradas no próprio Postgres sem expor o segredo:
+
+| Cenário | HTTP | Resultado |
+|---|---:|---|
+| Assinatura válida | 200 | `success=true`, `skipped=true` |
+| Repetição idêntica (replay) | 200 | `success=true`, `skipped=true`; nenhuma segunda rotação |
+| Timestamp 10 minutos vencido, com HMAC correto | 401 | Rejeitado como assinatura inválida/expirada |
+| Assinatura adulterada | 401 | Rejeitada |
+
+A senha de teste não foi alterada. A validade registrada permaneceu em 2026-12-07 22:41 UTC. Os quatro resultados foram consultados na tabela de respostas do pg_net.
+
+### Isolamento do perfil motorista no banco
+
+Foi feita simulação transacional de claims JWT com o papel Postgres `authenticated`, usando o usuário motorista de teste. A transação foi revertida:
+
+- `veiculos`: 0 linhas visíveis.
+- `ordens_servico`: 0 linhas visíveis.
+- `revisoes`: 0 linhas visíveis.
+- `anexos`: 0 linhas visíveis.
+- `omega_acessos`: somente o próprio cadastro visível.
+
+Também foi confirmado que:
+- `omega_motoristas_config` não concede SELECT a `anon` nem `authenticated`; somente `service_role` tem acesso.
+- As três RPCs do backend de motorista (`omega_motoristas_get_secret`, `omega_motoristas_set_secret`, `omega_motoristas_session_valid`) não concedem EXECUTE a `anon` ou `authenticated`; o teste de chamada da RPC de segredo como `authenticated` retornou `permission denied`.
+- A conta de Marcos no teste continua ativa, com permissão administrativa; as funções de autorização retornaram `usuario_ativo=true` e `pode_gerenciar=true`.
+
+**Interpretação:** o perfil motorista não consegue consultar diretamente os dados operacionais pelo Data API, mesmo que o papel autenticado tenha privilégios de tabela. A leitura autorizada deve passar pela Edge Function `motoristas-dados`, que valida usuário, perfil, expiração e sessão antes de consultar com service role.
+
+Essa simulação valida a lógica de RLS e grants, mas não substitui um login real com token emitido pelo Supabase nem a validação visual da tela em um aparelho.
+
+### Verificação estática do frontend e produção
+
+- O JavaScript embutido no `index.html` atual do repositório de teste passou na análise de sintaxe com `new Function`.
+- SHA do `index.html` de teste consultado: `830ecc299c3867772b79e306bb41a3ea095421c4`.
+- SHA do `index.html` de produção consultado: `70b4de6ed2d938fdf5063e0df07f205679cd071c`, sem alteração.
+- Nenhum deploy de frontend, migration ou Edge Function foi feito em produção.
+
+### Pendências que continuam bloqueando a liberação
+
+1. **Backup e restauração:** as ferramentas disponíveis nesta sessão não oferecem operação de backup/snapshot nem restauração de projeto. É necessário criar/confirmar o backup no painel Supabase e demonstrar que ele pode ser restaurado. Backup não verificado não atende ao critério.
+2. **Migration versionada e histórico:** a pasta `supabase/migrations` do repositório não corresponde ao histórico aplicado no banco de teste, e alterações manuais (incluindo `retornos`) não estão reconciliadas. O ambiente de execução conectado não disponibiliza Supabase CLI para executar `supabase migration new` e gerar a migration canônica. Não foi inventado nome/versão nem alterado o histórico para mascarar a divergência.
+3. **Teste autenticado real:** falta executar o fluxo com tokens reais de Marcos e motorista: `status`, `setup`/visualização de senha, login do motorista, busca e leitura no aparelho, negativa de acesso administrativo, e invalidação de sessão após rotação. Não foi lida nem exposta senha de usuário para simular esse teste.
+4. **Teste funcional de fotos e fluxo operacional:** falta smoke test autenticado de abertura/resolução de OS com anexos, reabertura da mesma OS, revisões, timeline e permissões de edição/exclusão.
+5. **Produção:** continuam pendentes backup restaurável, migration revisada, secrets exclusivos, extensões/cron, publicação coordenada das funções e frontend e smoke tests. Produção permanece intocada.
+
+A próxima etapa só pode avançar após a assistência necessária do responsável pelo painel/contas para backup restaurável e testes autenticados. Não liberar produção com base apenas em testes SQL simulados.
