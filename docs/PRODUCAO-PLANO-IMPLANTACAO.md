@@ -34,12 +34,12 @@ A comparação confirmou que as colunas de timestamps e retornos não existem em
 ## Edge Functions
 
 Estado observado:
-- Teste: `gerenciar-usuarios` (versão 4, JWT obrigatório), `motoristas-admin` (versão 8, JWT desativado e autenticação `user`/`secret` via `@supabase/server`), `motoristas-dados` (versão 3, JWT obrigatório).
+- Teste: `gerenciar-usuarios` (versão 4, JWT obrigatório), `motoristas-admin` (versão 10, JWT desativado e autenticação `user`/`publishable` com HMAC para cron via `@supabase/server`), `motoristas-dados` (versão 3, JWT obrigatório).
 - Produção: somente `gerenciar-usuarios` (versão 1).
 
 Antes de ativar o frontend novo, publicar e validar as funções compatíveis com ele. A função `gerenciar-usuarios` atualizada consulta `tipo_perfil`; portanto, não pode ser publicada antes da migração dessa coluna.
 
-A função `motoristas-admin` mantém `verify_jwt=false` porque valida os dois modos dentro de `createSupabaseContext`: `user` para Marcos e `secret` para a chamada de cron. Além disso, a chamada de cron exige o segredo privado `x-omega-cron-secret`. Não remover essas verificações. A função `motoristas-dados` deve continuar com JWT obrigatório e validação do perfil, sessão e expiração.
+A função `motoristas-admin` mantém `verify_jwt=false` porque valida os modos dentro de `createSupabaseContext`: `user` para Marcos e `publishable` para a chamada de cron. A chamada de cron também exige HMAC-SHA256 sobre timestamp e corpo, com validade de 300 segundos. O segredo de assinatura nunca é enviado no cabeçalho. A função `motoristas-dados` deve continuar com JWT obrigatório e validação do perfil, sessão e expiração.
 
 ## Rotação semanal de senha dos motoristas
 
@@ -49,7 +49,7 @@ A produção ainda não tem `pg_cron`, `pg_net` nem o job de rotação. A prepar
 1. Habilitar as extensões necessárias na configuração suportada pelo projeto.
 2. Implantar e testar `motoristas-admin`.
 3. Criar secrets independentes de produção no Vault (nunca reutilizar senha ou segredo do teste).
-4. Guardar URL do projeto e secret key no Vault, em vez de codificá-las na migration.
+4. Guardar URL do projeto, publishable key e segredo HMAC no Vault, em vez de codificá-los na migration.
 5. Criar o job com URL e credenciais do projeto de produção, usando `cron.schedule` e `net.http_post`.
 6. Conferir o histórico de execuções e confirmar que a chamada chega à função de produção.
 
@@ -130,7 +130,7 @@ Foi criado `docs/sql/PRODUCAO_RUNTIME_ALIGNMENT.sql` como rascunho de migration 
 
 O script foi executado no Supabase de teste dentro de uma transação encerrada com `ROLLBACK`. A execução passou sem erro; nenhuma alteração foi persistida por esse ensaio. Isso valida a sintaxe/compatibilidade básica com o estado atual do teste, mas não substitui a revisão final nem o teste em uma cópia isolada da produção.
 
-Para o agendamento de produção, `project_url` e `secret_key` devem ser criados como secrets independentes no Vault por procedimento administrativo seguro. Os RPCs do rascunho aceitam somente os dois nomes de segredo de senha/cron; não ampliar essa lista nem expor valores no repositório.
+Para o agendamento de produção, `project_url`, `publishable_key` e `omega_motoristas_cron_secret` devem existir no Vault por procedimento administrativo seguro. Os RPCs do rascunho aceitam somente os dois nomes de segredo de senha/cron; não ampliar essa lista nem expor valores no repositório.
 
 
 ## Endurecimento adicional realizado
@@ -190,7 +190,7 @@ Os conjuntos de dados não são iguais. A implantação deve alterar somente a e
 
 - `motoristas-dados`: versão 3, JWT obrigatório.
 - `gerenciar-usuarios`: versão 4, JWT obrigatório, bloqueio explícito de perfil motorista.
-- `motoristas-admin`: versão 8, aceita sessão `user` para ações administrativas e API `secret` para cron via `@supabase/server`; manter `verify_jwt=false` e as verificações internas adicionais.
+- `motoristas-admin`: versão 10, aceita sessão `user` para ações administrativas e API `publishable` + HMAC temporário para cron via `@supabase/server`; manter `verify_jwt=false` e as verificações internas adicionais.
 
 Os deploys foram confirmados como ativos pela API do Supabase. Não foi realizado login real automatizado nem teste visual de interface; isso ainda precisa ser feito com credenciais controladas.
 
@@ -210,8 +210,8 @@ Na produção, o primeiro acionamento autenticado de `motoristas-admin` com aç�
 1. Aplicar a migration incremental.
 2. Implantar as Edge Functions.
 3. Um administrador autorizado executa `setup` uma única vez e guarda a senha exibida em canal seguro.
-4. Criar no Vault os secrets `project_url` e `secret_key` com valores exclusivos do projeto de produção.
-5. Criar o job `pg_cron` para chamar `motoristas-admin`, lendo a URL, a secret key e o segredo de cron do Vault em tempo de execução.
+4. Criar no Vault os secrets `project_url` e `publishable_key` com valores exclusivos do projeto de produção; manter `omega_motoristas_cron_secret` como segredo HMAC privado.
+5. Criar o job `pg_cron` para chamar `motoristas-admin`, lendo a URL, a publishable key e o segredo HMAC do Vault em tempo de execução; somente a assinatura calculada é enviada.
 6. Fazer uma execução controlada, inspecionar `cron.job_run_details` e a resposta HTTP em `net._http_response`, e confirmar que a chamada chegou ao projeto de produção.
 7. Só depois liberar o login do motorista e promover o frontend.
 
@@ -261,10 +261,10 @@ Limite do teste: o deploy confirmou compilação/ativação, mas não foi feita 
 
 Foi criado `docs/sql/PRODUCAO_MOTORISTAS_CRON.sql`. O script:
 - exige que `pg_cron`, `pg_net` e Vault já estejam disponíveis;
-- exige os três secrets de produção (`project_url`, `secret_key`, `omega_motoristas_cron_secret`) sem revelar seus valores;
+- exige os três secrets de produção (`project_url`, `publishable_key`, `omega_motoristas_cron_secret`) sem revelar seus valores;
 - substitui somente um job anterior com o mesmo nome, usando `cron.unschedule()`;
 - agenda uma verificação horária; a Edge Function só renova a senha quando o prazo de sete dias vence;
-- envia a secret key e o segredo de cron lidos do Vault em tempo de execução;
+- envia publishable key, timestamp e assinatura HMAC temporária; o segredo HMAC permanece no Vault;
 - não contém URL, chave, senha nem referência fixa ao projeto de teste.
 
 Esse arquivo é um modelo revisado, não foi executado em produção. A extensão `pg_net` tem aviso de segurança no projeto de teste por estar registrada no schema `public`; revisar o schema suportado antes de habilitá-la em produção. O script valida a assinatura da função `net.http_post` antes de agendar.
@@ -273,7 +273,7 @@ Esse arquivo é um modelo revisado, não foi executado em produção. A extensã
 ## Dry-run do script de cron
 
 O script `PRODUCAO_MOTORISTAS_CRON.sql` também foi ensaiado no Supabase de teste dentro de uma transação:
-- foram criados temporariamente secrets fictícios `project_url` e `secret_key` no Vault;
+- foram criados temporariamente secrets fictícios `project_url` e `publishable_key` no Vault;
 - o preflight de extensões, assinatura de `net.http_post`, Vault e secrets passou;
 - o job foi substituído e agendado com sucesso;
 - a transação foi revertida; a conferência posterior mostrou que os secrets fictícios não existem e que o job original de teste foi restaurado sem alteração.
@@ -282,20 +282,31 @@ Nenhum agendamento foi deixado apontando para o endereço fictício. O job origi
 
 ## Ajuste de chave para o endpoint agendado
 
-A documentação atual do Supabase recomenda usar uma secret key (não uma publishable key) no cabeçalho `apikey` ao chamar uma Edge Function com `verify_jwt=false`. O script de cron foi corrigido para exigir `secret_key` no Vault e não enviar `Authorization: Bearer` com chave publicável. A autenticação própria da função continua exigindo o segredo `x-omega-cron-secret`. A secret key nunca deve aparecer no repositório, no frontend ou em logs. <https://supabase.com/docs/guides/functions/schedule-functions>
+A documentação do Supabase alerta que cabeçalhos do pg_net ficam temporariamente visíveis para papéis com conexão direta ao banco. Para evitar colocar um segredo permanente na fila, o job usa a publishable key (pública) apenas como identificador e assina timestamp + corpo com HMAC-SHA256. A função valida a assinatura em até 300 segundos; a chave HMAC permanece no Vault. A rotação é idempotente, então uma repetição após a primeira execução não troca a senha novamente. <https://supabase.com/docs/guides/functions/schedule-functions>
 
 Para a produção, habilitar `pg_net` com schema de extensão `extensions` (ex.: `CREATE EXTENSION pg_net WITH SCHEMA extensions;`) para evitar a instalação da extensão no schema `public`. A função de chamada continua sendo `net.http_post`. O projeto de teste tem a extensão antiga instalada em `public` e não deve ser alterado apenas para limpar o Advisor.
 
-O dry-run do cron foi repetido após a mudança para `secret_key`: preflight e agendamento passaram, e a transação foi revertida. A consulta pós-rollback confirmou que os secrets fictícios não permaneceram e que somente o job original do projeto de teste continua cadastrado.
+O dry-run do cron foi repetido após a mudança para HMAC: preflight e agendamento passaram, e a transação foi revertida. A consulta pós-rollback confirmou que os secrets fictícios não permaneceram e que somente o job original do projeto de teste continua cadastrado.
 
-## Autenticação service-to-service da rotação (versão 8)
+## Autenticação service-to-service da rotação (versão 10)
 
 A Edge Function `motoristas-admin` foi atualizada para usar `createSupabaseContext` de `@supabase/server@1` com os modos `auth: ["user","secret"]`:
 - chamadas do painel continuam usando JWT de usuário e verificam Marcos/permissão no banco;
-- chamadas do cron precisam apresentar uma secret key válida no cabeçalho `apikey`;
-- mesmo depois da validação da secret key, a função exige o segredo independente `x-omega-cron-secret` antes de executar `rotate`;
-- a função continua com `verify_jwt=false`, como exige a autenticação por secret key no handler.
+- chamadas do cron apresentam publishable key no cabeçalho `apikey` e HMAC-SHA256 temporário nos cabeçalhos de assinatura;
+- a função valida timestamp e HMAC usando segredo guardado no Vault, sem transmitir o segredo permanente;
+- a função continua com `verify_jwt=false`, e `createSupabaseContext` valida o modo `publishable` antes da verificação HMAC.
 
-Deploy confirmado no teste: versão 8, ativa. Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/58273807c42c74187293ce41efcd2c065d26adfd
+Deploy confirmado no teste: versão 10, ativa. Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/04703d4fc05fac9c39f92d76c4e0fe31c3931056
 
-A documentação do Supabase alerta que `pg_net` mantém temporariamente os cabeçalhos descriptografados em `net.http_request_queue` até enviar a requisição. Como o job usa secret key, restringir quem pode conectar diretamente ao banco e consultar objetos internos de `pg_net`; não conceder acesso de leitura a esse schema a usuários não confiáveis. <https://supabase.com/docs/guides/functions/schedule-functions>
+A documentação do Supabase alerta que `pg_net` mantém temporariamente os cabeçalhos em `net.http_request_queue`. O novo desenho evita colocar o segredo HMAC permanente nessa fila; somente a assinatura com validade curta é armazenada. Papéis com login direto ainda podem ler a fila, por isso o acesso direto ao banco deve continuar restrito. <https://supabase.com/docs/guides/functions/schedule-functions>
+
+## Proteção HMAC e ensaio da assinatura (versão 10)
+
+A chamada de cron não envia mais `omega_motoristas_cron_secret` nem uma secret key privilegiada nos cabeçalhos. O job envia:
+- publishable key no `apikey`, que é pública e não concede privilégios além das políticas;
+- timestamp Unix;
+- assinatura HMAC-SHA256 de `timestamp + "." + corpo JSON`.
+
+A Edge Function valida a assinatura com Web Crypto, compara em tempo constante e rejeita timestamps com mais de 300 segundos. O segredo HMAC é lido do Vault apenas no banco e dentro da função. A rotação continua idempotente pelo campo `senha_expira_em`.
+
+Foi comparado o HMAC produzido por `extensions.hmac` no Postgres com o HMAC calculado independentemente em Python para o mesmo segredo, timestamp e corpo; os valores coincidiram exatamente. O Supabase confirmou o deploy da versão 10. Ainda falta executar uma chamada autenticada real de cron e testar replay/expiração com uma conta de motorista controlada.
