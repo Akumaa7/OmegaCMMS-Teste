@@ -102,3 +102,17 @@ Não liberar a publicação enquanto qualquer um destes pontos estiver pendente:
 - [Supabase — Security Advisor](https://supabase.com/docs/guides/database/database-linter)
 
 **Conclusão:** o frontend novo não deve ser publicado isoladamente. A promoção segura é banco incremental → políticas e funções → Vault/cron → frontend → testes de aceitação. Nenhuma etapa deste documento autoriza copiar o banco de teste ou executar o job de teste em produção.
+
+
+## Correção identificada durante a preparação
+
+A leitura do fluxo de motorista revelou que a tela de detalhes consumia o chassi e os timestamps de OS/revisões, mas a Edge Function `motoristas-dados` não os retornava. Isso causaria chassi como “Não informado” e perda de horário na visualização do motorista.
+
+Correção aplicada somente no teste:
+- Incluído `veiculos.chassi` na resposta.
+- Incluídos `ordens_servico.aberta_em` e `ordens_servico.resolvida_em_hora`.
+- Incluído `revisoes.registrada_em`.
+- Edge Function `motoristas-dados` implantada no projeto de teste como versão 3, mantendo `verify_jwt=true`.
+- Fonte versionada em `supabase/functions/motoristas-dados/index.ts`.
+
+A implantação da função foi confirmada pelo Supabase e o conteúdo publicado contém os quatro campos esperados. Ainda não foi executado teste autenticado com uma conta real de motorista nem teste visual em aparelho; esses permanecem como critérios de aceitação antes da produção.
