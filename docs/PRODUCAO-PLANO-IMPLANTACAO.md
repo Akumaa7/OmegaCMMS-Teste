@@ -234,3 +234,24 @@ O ensaio incluiu:
 Resultado: transação concluída sem erro e revertida. A consulta posterior confirmou que a produção continua sem as colunas `tipo_perfil` e `retornos`; os dados existentes não foram alterados.
 
 Esse é um dry-run real no schema de produção, não um backup restaurado nem um teste de interface. Ainda são obrigatórios backup restaurável, provisionamento real das Edge Functions e credenciais, testes autenticados e validação final.
+
+
+## Correção de consistência da rotação semanal (versão 7)
+
+A revisão do código de `motoristas-admin` identificou dois riscos:
+- a senha do Auth podia ser alterada antes de a senha nova ser gravada no Vault/validade, deixando o administrador sem acesso confiável à senha em caso de falha intermediária;
+- a rotação de rotina atualizava o perfil como ativo, podendo reativar uma conta desativada.
+
+Correções aplicadas no teste:
+- Para contas existentes, a função exige recuperar a senha anterior do Vault antes de iniciar a rotação.
+- Se a gravação do Vault, atualização do perfil ou validade falhar, tenta restaurar senha anterior, secret e perfil.
+- Se a conta motorista estiver desativada, a rotação interrompe-se e não a reativa.
+- Para uma conta nova, se a gravação do Vault falhar, a função remove a conta criada em vez de deixar uma credencial sem referência.
+- Na ação `setup`, o segredo do cron é preparado antes da alteração/criação da conta; falha ao preparar o segredo não altera a senha.
+- A função continua com `verify_jwt=false` apenas para permitir a chamada agendada, mantendo autenticação própria: Bearer validado para administrador e segredo separado para cron.
+
+Deploy confirmado no Supabase de teste: `motoristas-admin` versão 7, ativa. Fonte versionada em `supabase/functions/motoristas-admin/index.ts`.
+
+Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/67c0c7d25c2c3383c11596b8eaa27104e5bfc0aa
+
+Limite do teste: o deploy confirmou compilação/ativação, mas não foi feita uma falha artificial no Vault/Auth nem uma rotação real com credenciais de motorista. Antes de produção, esses cenários precisam ser exercitados com uma conta de teste controlada.
