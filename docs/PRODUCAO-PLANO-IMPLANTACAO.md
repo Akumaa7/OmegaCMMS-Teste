@@ -130,7 +130,7 @@ Foi criado `docs/sql/PRODUCAO_RUNTIME_ALIGNMENT.sql` como rascunho de migration 
 
 O script foi executado no Supabase de teste dentro de uma transação encerrada com `ROLLBACK`. A execução passou sem erro; nenhuma alteração foi persistida por esse ensaio. Isso valida a sintaxe/compatibilidade básica com o estado atual do teste, mas não substitui a revisão final nem o teste em uma cópia isolada da produção.
 
-Para o agendamento de produção, `project_url` e `publishable_key` devem ser criados como secrets independentes no Vault por procedimento administrativo seguro. Os RPCs do rascunho aceitam somente os dois nomes de segredo de senha/cron; não ampliar essa lista nem expor valores no repositório.
+Para o agendamento de produção, `project_url` e `secret_key` devem ser criados como secrets independentes no Vault por procedimento administrativo seguro. Os RPCs do rascunho aceitam somente os dois nomes de segredo de senha/cron; não ampliar essa lista nem expor valores no repositório.
 
 
 ## Endurecimento adicional realizado
@@ -261,7 +261,7 @@ Limite do teste: o deploy confirmou compilação/ativação, mas não foi feita 
 
 Foi criado `docs/sql/PRODUCAO_MOTORISTAS_CRON.sql`. O script:
 - exige que `pg_cron`, `pg_net` e Vault já estejam disponíveis;
-- exige os três secrets de produção (`project_url`, `publishable_key`, `omega_motoristas_cron_secret`) sem revelar seus valores;
+- exige os três secrets de produção (`project_url`, `secret_key`, `omega_motoristas_cron_secret`) sem revelar seus valores;
 - substitui somente um job anterior com o mesmo nome, usando `cron.unschedule()`;
 - agenda uma verificação horária; a Edge Function só renova a senha quando o prazo de sete dias vence;
 - envia a secret key e o segredo de cron lidos do Vault em tempo de execução;
@@ -273,7 +273,7 @@ Esse arquivo é um modelo revisado, não foi executado em produção. A extensã
 ## Dry-run do script de cron
 
 O script `PRODUCAO_MOTORISTAS_CRON.sql` também foi ensaiado no Supabase de teste dentro de uma transação:
-- foram criados temporariamente secrets fictícios `project_url` e `publishable_key` no Vault;
+- foram criados temporariamente secrets fictícios `project_url` e `secret_key` no Vault;
 - o preflight de extensões, assinatura de `net.http_post`, Vault e secrets passou;
 - o job foi substituído e agendado com sucesso;
 - a transação foi revertida; a conferência posterior mostrou que os secrets fictícios não existem e que o job original de teste foi restaurado sem alteração.
@@ -285,3 +285,5 @@ Nenhum agendamento foi deixado apontando para o endereço fictício. O job origi
 A documentação atual do Supabase recomenda usar uma secret key (não uma publishable key) no cabeçalho `apikey` ao chamar uma Edge Function com `verify_jwt=false`. O script de cron foi corrigido para exigir `secret_key` no Vault e não enviar `Authorization: Bearer` com chave publicável. A autenticação própria da função continua exigindo o segredo `x-omega-cron-secret`. A secret key nunca deve aparecer no repositório, no frontend ou em logs. <https://supabase.com/docs/guides/functions/schedule-functions>
 
 Para a produção, habilitar `pg_net` com schema de extensão `extensions` (ex.: `CREATE EXTENSION pg_net WITH SCHEMA extensions;`) para evitar a instalação da extensão no schema `public`. A função de chamada continua sendo `net.http_post`. O projeto de teste tem a extensão antiga instalada em `public` e não deve ser alterado apenas para limpar o Advisor.
+
+O dry-run do cron foi repetido após a mudança para `secret_key`: preflight e agendamento passaram, e a transação foi revertida. A consulta pós-rollback confirmou que os secrets fictícios não permaneceram e que somente o job original do projeto de teste continua cadastrado.
