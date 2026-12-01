@@ -732,6 +732,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-f]');if(f){e.preventDefault();F[f.dataset.f](f)}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){view.q=e.target.value;const l=$('#lista');if(l)l.innerHTML=P.role==='motorista'?motoristasRows():view.tab==='os'?osRows():veiRows(false)}});
 document.addEventListener('input',e=>{if(e.target.id!=='os-vehicle-picker-search')return;const f=e.target.form,list=f&&f.querySelector('#os-vehicle-picker-list');if(list)list.innerHTML=osPickerRows(e.target.value,f.vid.value)});
+document.addEventListener('input',e=>{const f=e.target.form;if(f?.dataset.f==='os'&&['km','hs'].includes(e.target.name))e.target.dataset.auto='0'});
 document.addEventListener('input',e=>{const l=e.target.dataset&&e.target.dataset.leg;if(l){const s=stage.find(x=>x.id===l);if(s)s.legenda=e.target.value}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.leg){e.preventDefault();e.target.blur()}});
 document.addEventListener('change',async e=>{const i=e.target;if(!i.matches||!i.matches('input[data-fotos]'))return;
@@ -800,7 +801,7 @@ function abrirPickerVeiOS(f){let p=f.querySelector('.os-vehicle-picker');if(p){p
 function formOS(vid){const v=S.veiculos.find(x=>x.id===vid),iv=v?info(v):{};modal(`<form data-f="os"><input type="hidden" name="from" value="${vid||''}"><h3>Abrir OS</h3>
  <input type="hidden" name="vid" value="${vid||''}" required>
  <div class="os-vehicle-current"><div><strong>${v?esc(v.placa)+' · '+esc(v.marca)+' '+esc(v.modelo):'Nenhum veículo selecionado'}</strong><small>${v?'Veículo selecionado para esta ordem':'Selecione um veículo da frota para continuar'}</small></div><button type="button" class="btn sm" data-a="abrirPickerVeiOS">${v?'Trocar veículo':'Selecionar veículo'}</button></div>
- <div class="g2"><label>KM na abertura<input name="km" type="number" min="0" step="1" value="${iv.km??''}"></label><label>HS na abertura<input name="hs" type="number" min="0" step="0.1" value="${iv.hs??''}"></label></div>
+ <div class="g2"><label>KM na abertura<input name="km" type="number" min="0" step="1" data-auto="1" value="${iv.km??''}"></label><label>HS na abertura<input name="hs" type="number" min="0" step="0.1" data-auto="1" value="${iv.hs??''}"></label></div>
  <p class="mu" style="font-size:13px;margin:0 0 8px">Leituras atuais do equipamento; você pode informar uma, as duas ou deixar em branco.</p>
  <label>O que está acontecendo<textarea name="desc" rows="3" placeholder="Descreva o problema ou o serviço pedido"></textarea></label>
  ${catChips(null)}<div id="rb"></div>
