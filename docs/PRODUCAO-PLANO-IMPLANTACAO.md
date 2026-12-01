@@ -131,3 +131,31 @@ Foi criado `docs/sql/PRODUCAO_RUNTIME_ALIGNMENT.sql` como rascunho de migration 
 O script foi executado no Supabase de teste dentro de uma transação encerrada com `ROLLBACK`. A execução passou sem erro; nenhuma alteração foi persistida por esse ensaio. Isso valida a sintaxe/compatibilidade básica com o estado atual do teste, mas não substitui a revisão final nem o teste em uma cópia isolada da produção.
 
 Para o agendamento de produção, `project_url` e `publishable_key` devem ser criados como secrets independentes no Vault por procedimento administrativo seguro. Os RPCs do rascunho aceitam somente os dois nomes de segredo de senha/cron; não ampliar essa lista nem expor valores no repositório.
+
+
+## Endurecimento adicional realizado
+
+Durante a segunda revisão, foi identificado que a função `omega_private.omega_pode_gerenciar_usuarios()` só verificava se a conta estava ativa e tinha o indicador administrativo. A versão de produção atual não exclui explicitamente o perfil motorista. O rascunho SQL agora adiciona essa condição, como defesa em profundidade.
+
+Também foi endurecida a Edge Function `gerenciar-usuarios`:
+- consulta `tipo_perfil` do solicitante no banco;
+- recusa explicitamente `tipo_perfil = 'motorista'`, mesmo que o indicador administrativo esteja incorretamente ativo;
+- implantada no projeto de teste como versão 4, mantendo JWT obrigatório.
+
+Commits:
+- [Proteção explícita na Edge Function administrativa](https://github.com/Akumaa7/OmegaCMMS-Teste/commit/e19b5a5cf4cc44c8f754fa6ee97fd46b734c596e)
+- [Bloqueio adicional na função SQL administrativa](https://github.com/Akumaa7/OmegaCMMS-Teste/commit/e98596cd378f5eba0cbc63bebb0b7f5bbbbc7fe8)
+
+O SQL atualizado foi novamente ensaiado no Supabase de teste em transação com `ROLLBACK`, sem erro e sem persistir alterações. A produção continua intacta.
+
+## Restrições para fechar a implantação
+
+A produção tem constraint `UNIQUE(mecanico_id)` e FK `ON DELETE RESTRICT`; tornar `mecanico_id` nullable permite a conta motorista sem duplicar vínculos existentes. PostgreSQL permite múltiplos valores NULL em uma constraint UNIQUE padrão, portanto isso não exige remover a unicidade.
+
+Ainda não foi possível validar com credenciais reais de motorista. Antes da publicação, é obrigatório testar que:
+- a Edge Function administrativa recusa a conta motorista mesmo se `pode_gerenciar_usuarios=true`;
+- a política SQL `omega_pode_gerenciar_usuarios()` também retorna falso para motorista;
+- o endpoint `motoristas-dados` retorna apenas dados esperados e recusa usuários comuns;
+- a renovação de senha invalida sessões anteriores sem bloquear a conta administrativa.
+
+A execução do ensaio SQL no banco de teste não equivale a uma restauração/ensaio em cópia da produção. Não há snapshot restaurado nem backup de produção validado neste trabalho.
