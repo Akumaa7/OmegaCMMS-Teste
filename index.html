@@ -237,6 +237,7 @@ nav button{flex:1 1 110px;max-width:180px;min-width:0}
 .flow-problem small,.flow-fix small,.detail-block>small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);font-weight:700}
 .flow-foot{font-size:12px;color:var(--mu);display:flex;flex-wrap:wrap;gap:6px}
 .flow-foot b{margin-left:auto;color:var(--pr)}
+.flow-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding-top:2px}
 .detail-dialog{max-height:min(78dvh,760px);overflow:auto;overscroll-behavior:contain;padding:2px}
 .detail-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:-2px;background:var(--sf);padding:4px 0 12px;z-index:2;border-bottom:1px solid var(--ln)}
 .detail-dialog-head h3{margin:4px 0 0}
@@ -576,6 +577,7 @@ function fluxo(vid){
   <div class="flow-card-top"><b>${open?'Problema em aberto':last?'Problema corrigido':'Ordem de serviço'}</b><em class="bd b-${open?'er':'ok'}">${open?'Pendente':'Resolvido'}</em></div>
   <div class="flow-problem"><small>Descrição original</small>${title}</div>
   <div class="flow-foot">${os.length} ${os.length===1?'OS':'OSs'} · ${revs.length} ${revs.length===1?'revisão':'revisões'} · ${state}</div>
+  ${open?`<div class="flow-actions" aria-label="Ações das ordens em aberto">${os.filter(o=>o.status==='aberta').map(o=>`<button type="button" class="btn sm pri" data-a="resolver" data-p="${o.id}">Resolver e registrar revisão${os.filter(x=>x.status==='aberta').length>1?' · '+fd(o.data):''}</button>`).join('')}</div>`:''}
   ${timelineChamado(os,revs)}
  </section>`}).join('')
 }
@@ -641,7 +643,7 @@ const X={
  abrir:id=>{if(id){if(!view.id)history.pushState({omegaVehicle:true},'','#veiculo');view.id=id;view.h=null;view.ex={}}else{view.id=null}renderMain(true);paintHead();scrollTo(0,0)},
  sair:async()=>{signedFotoUrls={};signedFotoExp={};P={user:null,mec:false,admin:false,username:null,role:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app();try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){toast('A tela foi encerrada, mas não foi possível confirmar a saída no servidor. Verifique a conexão.')}},
  novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaRev:id=>gate(()=>formRev(id)),novaOS:id=>formOS(id),
- resolver:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(o)formRev(o.veiculo_id,o)}),
+ resolver:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o)return toast('Ordem de serviço não encontrada.');if(o.status!=='aberta')return toast('Esta OS não está mais em aberto. Atualize a tela para ver o estado atual.');formRev(o.veiculo_id,o)}),
  reabrirOS:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o||o.status!=='resolvida'||!(podeEditarOS(o)||P.admin))return toast('Você não tem permissão para reabrir esta OS.');formReabrirOS(o)}),
  editarOS:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o||!podeEditarOS(o))return toast('Você não tem permissão para editar esta OS.');formEditarOS(o)}),
  excluirOS:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!P.admin)return toast('Somente administradores podem excluir OS.');if(!o)return;const ligada=S.revisoes.some(r=>r.os_id===id)||S.anexos.some(a=>a.os_id===id&&a.revisao_id),retorno=!!(o.retorno_de||(Array.isArray(o.retornos)&&o.retornos.length)),fotos=S.anexos.filter(a=>a.os_id===id).length,bloqueada=ligada||retorno;modal(`<h3>Excluir ordem de serviço?</h3><p>${esc(o.descricao)}</p><ul><li>Status atual: ${o.status==='aberta'?'aberta':'resolvida'}.</li><li>${fotos} foto(s) vinculada(s): serão removidas do cadastro e do Storage.</li><li>A OS e seus eventos deixarão de aparecer no histórico.</li><li>A exclusão será registrada na auditoria e não poderá ser desfeita.</li></ul>${bloqueada?'<p class="err">Exclusão bloqueada: esta OS está vinculada a uma revisão ou possui vínculo/eventos de reincidência. Preserve o histórico.</p>':'<p><b>Tem certeza de que deseja continuar?</b></p>'}<div class="ac"><button class="btn" data-a="close">Cancelar</button>${bloqueada?'':`<button class="btn dg" data-a="excluirOSOk" data-p="${id}">Confirmar exclusão</button>`}</div>`)}),
