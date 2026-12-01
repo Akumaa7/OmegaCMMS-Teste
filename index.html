@@ -350,6 +350,8 @@ const U=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const dia=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const hoje=()=>dia(0),fd=d=>d?d.split('-').reverse().join('/'):'—';
 const fk=n=>n===''||n==null?'—':Number(n).toLocaleString('pt-BR')+' km';
+const fh=n=>n===''||n==null?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:1})+' h';
+const leitura=(km,hs)=>[km!=null?fk(km):'',hs!=null?fh(hs):''].filter(Boolean).join(' · ');
 const fm=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),flat=s=>norm(s).replace(/[^a-z0-9]/g,'');
 let S,P={user:null,mec:false},view={tab:'vei',id:null,q:''},online=false,busy=false,pend=null,sb=null,lerr='',stage=[],prep=0,gen=0,pendUrls={},nosess=false;
@@ -470,13 +472,20 @@ function paint(){const p=$('#pill');if(!p)return;const n=S.q.length;
 
 /* ---------- regras ---------- */
 function info(v){
- const rs=S.revisoes.filter(r=>r.veiculo_id===v.id).sort((a,b)=>b.data.localeCompare(a.data)||b.km-a.km);
- const km=Math.max(v.km||0,...rs.map(r=>r.km)),u=rs[0],own=v.prox_km||v.prox_data,pk=own?v.prox_km:u&&u.prox_km,pd=own?v.prox_data:u&&u.prox_data;
- let st=u||pk||pd?'ok':'sem';
- if(st==='ok'){const d=pd?(new Date(pd)-new Date(hoje()))/864e5:null;
-  if((pk&&km>=pk)||(d!==null&&d<0))st='venc';else if((pk&&pk-km<=1000)||(d!==null&&d<=30))st='prox'}
- return{rs,km,u,st,pk,pd,veiculoId:v.id}}
+ const rs=S.revisoes.filter(r=>r.veiculo_id===v.id).sort((a,b)=>b.data.localeCompare(a.data)||(Number(b.km)||0)-(Number(a.km)||0));
+ const u=rs[0],maxKnown=a=>{const n=a.filter(x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))).map(Number);return n.length?Math.max(...n):null};
+ const km=maxKnown([v.km,...rs.map(r=>r.km)]),hs=maxKnown([v.hs,...rs.map(r=>r.hs)]);
+ const pk=v.prox_km!=null?v.prox_km:(u&&u.prox_km),ph=v.prox_hs!=null?v.prox_hs:(u&&u.prox_hs),pd=v.prox_data||u&&u.prox_data;
+ const d=pd?(new Date(pd)-new Date(hoje()))/864e5:null;
+ const statusContador=(leitura,proxima,faixa)=>proxima==null?'sem':leitura==null?'ok':leitura>=proxima?'venc':faixa!=null&&proxima-leitura<=faixa?'prox':'ok';
+ const stKm=statusContador(km,pk,1000),stHs=statusContador(hs,ph,null);
+ const stData=d===null?'sem':d<0?'venc':d<=30?'prox':'ok';
+ const rank={sem:0,ok:1,prox:2,venc:3},states=[stKm,stHs,stData].filter(x=>x!=='sem');
+ let st=states.length?states.sort((a,b)=>rank[b]-rank[a])[0]:(u?'ok':'sem');
+ return{rs,km,hs,u,st,stKm,stHs,stData,pk,ph,pd}
+}
 const ST={sem:['Sem revisões','mu'],ok:['Em dia','ok'],prox:['Revisão próxima','wn'],venc:['Revisão vencida','er']};
+const counterBadges=i=>[['KM','stKm'],['HS','stHs'],['Data','stData']].filter(([,k])=>i[k]!=='sem').map(([n,k])=>`<em class="bd b-${ST[i[k]][1]}">${n}: ${ST[i[k]][0]}</em>`).join('');
 const plate=(p,c)=>`<span class="pl ${c||''}"><i>BRASIL</i><b>${esc(p)}</b></span>`;
 let dbold=false;
 let adminUsersCache=[];
@@ -666,21 +675,28 @@ const F={
   if(S.veiculos.some(v=>v.placa===p&&v.id!==id))return er('Já existe um veículo com esta placa.');
   if(c&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(c))return er('Chassi inválido. Ele tem 17 caracteres, sem as letras I, O e Q.');
   if(c&&S.veiculos.some(v=>v.chassi===c&&v.id!==id))return er('Já existe um veículo com este chassi.');
-  const old=S.veiculos.find(x=>x.id===id)||{},cur=Math.max(+f.km.value,id?info(old).km:0);
-  if(f.pkm.value&&+f.pkm.value<=cur)return er('A próxima revisão em km precisa ser maior que o km atual ('+fk(cur)+').');
-  const v={...old,id:id||rid(),placa:p,chassi:c||null,marca:f.marca.value.trim(),modelo:f.modelo.value.trim(),ano:+f.ano.value,cor:f.cor.value.trim(),km:+f.km.value,setor:f.setor.value.trim(),prox_km:+f.pkm.value||null,prox_data:f.pdata.value||null};
+  const old=S.veiculos.find(x=>x.id===id)||{},prev=info(old),km=f.km.value===''?null:+f.km.value,hs=f.hs.value===''?null:+f.hs.value;
+  if(km!==null&&prev.km!==null&&km<prev.km)return er('O KM atual não pode ser menor que a última leitura ('+fk(prev.km)+').');
+  if(hs!==null&&prev.hs!==null&&hs<prev.hs)return er('O HS atual não pode ser menor que a última leitura ('+fh(prev.hs)+').');
+  const refKm=km??prev.km,refHs=hs??prev.hs;
+  if(f.pkm.value&&refKm!==null&&+f.pkm.value<=refKm)return er('A próxima revisão em KM precisa ser maior que o KM atual.');
+  if(f.phs.value&&refHs!==null&&+f.phs.value<=refHs)return er('A próxima revisão em HS precisa ser maior que o HS atual.');
+  const v={...old,id:id||rid(),placa:p,chassi:c||null,marca:f.marca.value.trim(),modelo:f.modelo.value.trim(),ano:+f.ano.value,cor:f.cor.value.trim(),km,hs,setor:f.setor.value.trim(),prox_km:f.pkm.value===''?null:+f.pkm.value,prox_hs:f.phs.value===''?null:+f.phs.value,prox_data:f.pdata.value||null};
   put('veiculos',v);D.close();view.tab='vei';view.id=v.id;renderMain(true);toast(id?'Veículo atualizado':'Veículo cadastrado')},
- async rev(f){const v=S.veiculos.find(x=>x.id===f.vid.value),atual=info(v).km,km=+f.km.value,er=m=>$('#ferr').textContent=m;
-  if(km<atual)return er(`O km informado (${fk(km)}) é menor que a última leitura (${fk(atual)}). Confira o odômetro.`);
-  if(f.pkm.value&&+f.pkm.value<=km)return er('O km da próxima revisão precisa ser maior que o km desta revisão.');
+ async rev(f){const v=S.veiculos.find(x=>x.id===f.vid.value),prev=info(v),km=f.km.value===''?null:+f.km.value,hs=f.hs.value===''?null:+f.hs.value,er=m=>$('#ferr').textContent=m;
+  if(km!==null&&prev.km!==null&&km<prev.km)return er(`O KM informado (${fk(km)}) é menor que a última leitura (${fk(prev.km)}). Confira o odômetro.`);
+  if(hs!==null&&prev.hs!==null&&hs<prev.hs)return er(`O HS informado (${fh(hs)}) é menor que a última leitura (${fh(prev.hs)}). Confira o horímetro.`);
+  if(f.pkm.value&&km!==null&&+f.pkm.value<=km)return er('O KM da próxima revisão precisa ser maior que o KM desta revisão.');
+  if(f.phs.value&&hs!==null&&+f.phs.value<=hs)return er('O HS da próxima revisão precisa ser maior que o HS desta revisão.');
+  const proxKm=f.pkm.value===''?prev.pk:+f.pkm.value,proxHs=f.phs.value===''?prev.ph:+f.phs.value,proxData=f.pdata.value||prev.pd||null;
   if(prep)return er('Aguarde um instante: as fotos ainda estão sendo preparadas.');
   const cid=f.cat.value,cc=cat(cid)?cid:null,cor0=f.tipo.value==='corretiva';
   if(cor0&&!cid)return er('Escolha a categoria do problema (ou Outro).');
   if(cor0&&f.rd&&!f.rr.value)return er('Responda se é o mesmo problema que já aconteceu antes.');
   if(!f.querySelector('#cr').hidden&&!f.causa.value.trim())return er('Informe a causa raiz: este problema já é a 3ª ocorrência ou mais.');
-  const r={id:rid(),veiculo_id:v.id,data:f.data.value,registrada_em:new Date().toISOString(),tipo:f.tipo.value,km,descricao:f.desc.value.trim(),pecas:f.pecas.value.trim(),custo:+f.custo.value||0,prox_km:+f.pkm.value||null,prox_data:f.pdata.value||null,mecanico_nome:f.resp.value,categoria:cc,os_id:f.os.value||null,retorno_de:cor0&&f.rd&&f.rr.value?f.rd.value:null,retorno_resp:cor0&&f.rd&&f.rr.value?f.rr.value:null,causa_raiz:f.causa.value.trim()||null};
+  const r={id:rid(),veiculo_id:v.id,data:f.data.value,registrada_em:new Date().toISOString(),tipo:f.tipo.value,km,hs,descricao:f.desc.value.trim(),pecas:f.pecas.value.trim(),custo:+f.custo.value||0,prox_km:proxKm,prox_hs:proxHs,prox_data:proxData,mecanico_nome:f.resp.value,categoria:cc,os_id:f.os.value||null,retorno_de:cor0&&f.rd&&f.rr.value?f.rd.value:null,retorno_resp:cor0&&f.rd&&f.rr.value?f.rr.value:null,causa_raiz:f.causa.value.trim()||null};
   let ax=[];if(stage.length){const b=f.querySelector('.btn.pri');b.disabled=true;try{ax=await guardarFotos(f.os.value||null,r.id,'resposta')}catch(e){b.disabled=false;return er(MSGFOTO)}}
-  put('revisoes',r);if(r.prox_km||r.prox_data)put('veiculos',{...v,prox_km:r.prox_km,prox_data:r.prox_data});
+  put('revisoes',r);if(r.prox_km!=null||r.prox_hs!=null||r.prox_data)put('veiculos',{...v,prox_km:r.prox_km,prox_hs:r.prox_hs,prox_data:r.prox_data});
   if(f.os.value){const o=S.ordens_servico.find(x=>x.id===f.os.value);put('ordens_servico',{...o,status:'resolvida',resolvida_em:r.data,resolvida_em_hora:new Date().toISOString(),resolvida_por:r.mecanico_nome})}
   ax.forEach(a=>put('anexos',a));
   D.close();view.tab='vei';view.id=v.id;renderMain(true);toast('Revisão registrada')},
@@ -690,11 +706,11 @@ const F={
   if(f.rd&&!f.rr.value)return er('Responda se é o mesmo problema que já aconteceu antes.');
   if(f.rd&&f.rr.value==='sim'){const anterior=S.revisoes.find(x=>x.id===f.rd.value),osAnterior=anterior&&S.ordens_servico.find(x=>x.id===anterior.os_id);if(osAnterior){if(stage.length)return er('Reabra o chamado existente primeiro; depois você poderá anexar fotos ao atendimento.');if(osAnterior.status==='aberta')return er('Este chamado já está aberto. Continue pela OS existente.');D.close();formReabrirOS(osAnterior,f.desc.value.trim());return}}
   if(!f.desc.value.trim())return er('Descreva o problema para abrir uma nova OS.');
-  const o={id:rid(),veiculo_id:f.vid.value,descricao:f.desc.value.trim(),prioridade:f.prio.value,solicitante:f.sol.value.trim(),data:hoje(),aberta_em:new Date().toISOString(),status:'aberta',resolvida_em:null,resolvida_em_hora:null,resolvida_por:null,categoria:cat(f.cat.value)?f.cat.value:null,retorno_de:f.rd&&f.rr.value?f.rd.value:null,retorno_resp:f.rd&&f.rr.value?f.rr.value:null,criado_por:P.user};
+  const o={id:rid(),veiculo_id:f.vid.value,km:f.km.value===''?null:+f.km.value,hs:f.hs.value===''?null:+f.hs.value,descricao:f.desc.value.trim(),prioridade:f.prio.value,solicitante:f.sol.value.trim(),data:hoje(),aberta_em:new Date().toISOString(),status:'aberta',resolvida_em:null,resolvida_em_hora:null,resolvida_por:null,categoria:cat(f.cat.value)?f.cat.value:null,retorno_de:f.rd&&f.rr.value?f.rd.value:null,retorno_resp:f.rd&&f.rr.value?f.rr.value:null,criado_por:P.user};
   let ax=[];if(stage.length){const b=f.querySelector('.btn.pri');b.disabled=true;try{ax=await guardarFotos(o.id,null,'abertura')}catch(e){b.disabled=false;return er(MSGFOTO)}}
   put('ordens_servico',o);ax.forEach(a=>put('anexos',a));D.close();if(f.from.value){view.tab='vei';view.id=o.veiculo_id}else{view.tab='os';view.osf='ab'}renderMain(true);paintHead();toast('OS aberta')},
  reabrir:async f=>{const er=m=>$('#ferr').textContent=m,o=S.ordens_servico.find(x=>x.id===f.id.value);if(!o||o.status!=='resolvida'||!(podeEditarOS(o)||P.admin))return er('Você não tem permissão para reabrir esta OS.');const eventos=Array.isArray(o.retornos)?o.retornos:[],relato=f.relato.value.trim();const evento={id:rid(),tipo:'reabertura',registrada_em:new Date().toISOString(),responsavel:nomeMec(),relato:relato||null,descricao_anterior:o.descricao||'',descricao_retorno:relato||null,numero:eventos.length+1};put('ordens_servico',{...o,status:'aberta',resolvida_em:null,resolvida_em_hora:null,resolvida_por:null,retornos:[...eventos,evento]});D.close();renderMain(false);toast('Chamado reaberto. Histórico preservado.')},
- osEdit:async f=>{const id=f.id.value,old=S.ordens_servico.find(x=>x.id===id),er=m=>$('#ferr').textContent=m;if(!old||!podeEditarOS(old))return er('Você não tem permissão para editar esta OS.');if(prep)return er('Aguarde as fotos terminarem de carregar.');if(!f.cat.value)return er('Escolha uma categoria ou marque Outro.');const categoria=cat(f.cat.value)?f.cat.value:null,mudouCategoria=(old.categoria||null)!==categoria,o={...old,descricao:f.desc.value.trim(),prioridade:f.prio.value,solicitante:f.sol.value.trim(),categoria,retorno_de:mudouCategoria?null:old.retorno_de,retorno_resp:mudouCategoria?null:old.retorno_resp};let ax=[];if(stage.length){const b=f.querySelector('.btn.pri');b.disabled=true;try{ax=await guardarFotos(id,null,'abertura')}catch(e){b.disabled=false;return er(MSGFOTO)}}put('ordens_servico',o);ax.forEach(a=>put('anexos',a));const removidos=(f.removeAttachments.value||'').split(',').filter(Boolean);for(const aid of removidos){const a=S.anexos.find(x=>x.id===aid);if(!a)continue;const up=S.q.some(q=>q.t==='anexos'&&q.op==='up'&&q.row?.id===aid);S.anexos=S.anexos.filter(x=>x.id!==aid);if(up){S.q=S.q.filter(q=>!(q.t==='anexos'&&q.op==='up'&&q.row?.id===aid));delete pendUrls[aid];idb('readwrite',st=>st.delete(aid)).catch(()=>{})}else S.q.push({t:'anexos',op:'fotoDel',id:aid,path:a.caminho,actor_id:P.user});delete signedFotoUrls[aid];delete signedFotoExp[aid]}save();D.close();renderMain(false);toast('OS atualizada')}
+ osEdit:async f=>{const id=f.id.value,old=S.ordens_servico.find(x=>x.id===id),er=m=>$('#ferr').textContent=m;if(!old||!podeEditarOS(old))return er('Você não tem permissão para editar esta OS.');if(prep)return er('Aguarde as fotos terminarem de carregar.');if(!f.cat.value)return er('Escolha uma categoria ou marque Outro.');const categoria=cat(f.cat.value)?f.cat.value:null,mudouCategoria=(old.categoria||null)!==categoria,o={...old,km:f.km.value===''?null:+f.km.value,hs:f.hs.value===''?null:+f.hs.value,descricao:f.desc.value.trim(),prioridade:f.prio.value,solicitante:f.sol.value.trim(),categoria,retorno_de:mudouCategoria?null:old.retorno_de,retorno_resp:mudouCategoria?null:old.retorno_resp};let ax=[];if(stage.length){const b=f.querySelector('.btn.pri');b.disabled=true;try{ax=await guardarFotos(id,null,'abertura')}catch(e){b.disabled=false;return er(MSGFOTO)}}put('ordens_servico',o);ax.forEach(a=>put('anexos',a));const removidos=(f.removeAttachments.value||'').split(',').filter(Boolean);for(const aid of removidos){const a=S.anexos.find(x=>x.id===aid);if(!a)continue;const up=S.q.some(q=>q.t==='anexos'&&q.op==='up'&&q.row?.id===aid);S.anexos=S.anexos.filter(x=>x.id!==aid);if(up){S.q=S.q.filter(q=>!(q.t==='anexos'&&q.op==='up'&&q.row?.id===aid));delete pendUrls[aid];idb('readwrite',st=>st.delete(aid)).catch(()=>{})}else S.q.push({t:'anexos',op:'fotoDel',id:aid,path:a.caminho,actor_id:P.user});delete signedFotoUrls[aid];delete signedFotoExp[aid]}save();D.close();renderMain(false);toast('OS atualizada')}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&X[b.dataset.a])X[b.dataset.a](b.dataset.p,b)});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-f]');if(f){e.preventDefault();F[f.dataset.f](f)}});
@@ -718,32 +734,37 @@ D.addEventListener('close',clearStage);
 document.addEventListener('input',e=>{const t=e.target,f=t.form;if(!f||t.name!=='desc'||!/^(os|rev)$/.test(f.dataset.f||''))return;
  const c=scan(t.value).c,d=$('#dica');if(d)d.innerHTML=c.length?'Detectado no texto: '+c.map(x=>tag(x)).join(' '):'';
  if(!f.dataset.man&&c.length&&f.cat.value!==c[0]){const r=f.querySelector(`input[name=cat][value="${c[0]}"]`);if(r){r.checked=true;rbox(f)}}});
-document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km'].includes(t.name))rbox(f)});
+document.addEventListener('change',e=>{const t=e.target,f=t.form;if(!f||!/^(os|rev)$/.test(f.dataset.f||''))return;if(t.name==='cat')f.dataset.man=1;if(['cat','vid','tipo','km','hs'].includes(t.name))rbox(f)});
 
 /* ---------- formulários ---------- */
 function formVei(v){v=v||{};const g=k=>esc(v[k]==null?'':v[k]);modal(`<form data-f="vei"><input type="hidden" name="id" value="${g('id')}"><h3>${v.id?'Editar veículo':'Novo veículo'}</h3><p class="mu">A placa é o principal identificador na busca.</p>
  <div class="g2"><label>Placa<input name="placa" required maxlength="8" placeholder="ABC1D23" value="${g('placa')}" style="text-transform:uppercase"></label><label>Chassi (17 caracteres)<input name="chassi" maxlength="17" value="${g('chassi')}" style="text-transform:uppercase"></label></div>
  <div class="g2"><label>Marca<input name="marca" required value="${g('marca')}"></label><label>Modelo<input name="modelo" required value="${g('modelo')}"></label></div>
  <div class="g2"><label>Ano<input name="ano" type="number" min="1980" max="2100" required value="${g('ano')}"></label><label>Cor<input name="cor" required value="${g('cor')}"></label></div>
- <div class="g2"><label>Km atual<input name="km" type="number" min="0" required value="${g('km')}"></label><label>Setor ou identificação<input name="setor" value="${g('setor')}"></label></div>
- <div class="g2"><label>Próxima revisão (km)<input name="pkm" type="number" min="0" value="${g('prox_km')}"></label><label>Próxima revisão (data)<input name="pdata" type="date" value="${g('prox_data')}"></label></div>
+ <div class="g2"><label>KM atual<input name="km" type="number" min="0" step="1" value="${info(v).km??''}"></label><label>HS atual<input name="hs" type="number" min="0" step="0.1" value="${info(v).hs??''}" placeholder="Horímetro (h)"></label></div>
+ <label>Setor ou identificação<input name="setor" value="${g('setor')}"></label>
+ <div class="g2"><label>Próxima revisão (KM)<input name="pkm" type="number" min="0" step="1" value="${info(v).pk??''}"></label><label>Próxima revisão (HS)<input name="phs" type="number" min="0" step="0.1" value="${info(v).ph??''}"></label></div>
+ <label>Próxima revisão (data)<input name="pdata" type="date" value="${info(v).pd||''}"></label>
  <p class="mu" style="font-size:14px;margin:0 0 6px">Em branco, vale o que foi previsto na última revisão.</p>
  <p class="err" id="ferr"></p><div class="ac"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar veículo</button></div></form>`)}
 function formRev(vid,o){const v=S.veiculos.find(x=>x.id===vid);
  modal(`<form data-f="rev"><input type="hidden" name="vid" value="${vid}"><input type="hidden" name="os" value="${o?o.id:''}"><h3>${o?'Resolver OS e registrar revisão':'Nova revisão'}</h3><p class="mu">${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}</p>
  <div class="g2"><label>Tipo<select name="tipo"><option value="preventiva">Preventiva</option><option value="corretiva" ${o?'selected':''}>Corretiva</option></select></label><label>Data<input type="date" name="data" value="${hoje()}" max="${hoje()}" required></label></div>
- <label>Km na revisão<input type="number" name="km" min="0" required value="${info(v).km}"></label>
+ <div class="g2"><label>KM na revisão<input type="number" name="km" min="0" step="1" value="${o&&o.km!=null?o.km:info(v).km??''}"></label><label>HS na revisão<input type="number" name="hs" min="0" step="0.1" value="${o&&o.hs!=null?o.hs:info(v).hs??''}"></label></div>
  <label>O que foi feito<textarea name="desc" rows="3" required></textarea></label>
  ${catChips(o?catDe(o):null)}<div id="rb"></div><div id="cr" hidden><label>Causa raiz (obrigatória a partir da 3ª ocorrência)<textarea name="causa" rows="2" placeholder="O que foi achado de fato"></textarea></label></div>
  <label>Peças e materiais<textarea name="pecas" rows="2"></textarea></label>
  <label>Custo (R$)<input type="number" name="custo" min="0" step="0.01"></label>
- <div class="g2"><label>Próxima revisão (km)<input type="number" name="pkm" min="0"></label><label>Próxima revisão (data)<input type="date" name="pdata" min="${hoje()}"></label></div>
+ <div class="g2"><label>Próxima revisão (KM)<input type="number" name="pkm" min="0" step="1" value="${info(v).pk??''}"></label><label>Próxima revisão (HS)<input type="number" name="phs" min="0" step="0.1" value="${info(v).ph??''}"></label></div>
+ <label>Próxima revisão (data)<input type="date" name="pdata" min="${hoje()}" value="${info(v).pd||''}"></label>
  <label>Mecânico responsável<select name="resp">${S.mecanicos.map(m=>`<option ${m.id===S.me?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
  <div class="sg" id="sg"></div><p class="err" id="ferr"></p><div class="ac">${FOTOBTN}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar revisão</button></div></form>`);const f=$('#dlg form');if(o){f.dataset.man=1;if(o.retorno_resp)f.dataset.rr=o.retorno_resp}rbox(f)}
 function formReabrirOS(o,relato=''){const v=S.veiculos.find(x=>x.id===o.veiculo_id);modal(`<form data-f="reabrir"><input type="hidden" name="id" value="${esc(o.id)}"><h3>Reabrir chamado</h3><p class="mu">${esc(v?.placa||'Veículo')} · Mesmo problema</p><section class="detail-block"><small>Problema original</small><p>${scan(o.descricao).h}</p></section><p>O problema voltou. Acrescente um detalhe se quiser; este campo é opcional.</p><label>O que aconteceu desta vez?<textarea name="relato" rows="3" maxlength="3000" placeholder="Descreva algum sintoma novo ou detalhe importante...">${esc(relato)}</textarea></label><p class="mu">A descrição original e as correções anteriores serão preservadas.</p><p class="err" id="ferr"></p><div class="ac"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Confirmar reabertura</button></div></form>`)}
 function formOS(vid){modal(`<form data-f="os"><input type="hidden" name="from" value="${vid||''}"><h3>Abrir OS</h3>
  <label>Pesquisar veículo<input id="os-vehicle-search" type="search" placeholder="Placa, chassi, marca, modelo ou cor…" autocomplete="off" aria-label="Pesquisar veículo para abrir OS"></label>
  <label>Veículo<select name="vid" required>${[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join('')}</select></label>
+ <div class="g2"><label>KM na abertura<input name="km" type="number" min="0" step="1" value="${info(S.veiculos.find(x=>x.id===vid)||{id:null}).km??''}"></label><label>HS na abertura<input name="hs" type="number" min="0" step="0.1" value="${info(S.veiculos.find(x=>x.id===vid)||{id:null}).hs??''}"></label></div>
+ <p class="mu" style="font-size:13px;margin:0 0 8px">Leituras atuais do equipamento; você pode informar uma, as duas ou deixar em branco.</p>
  <label>O que está acontecendo<textarea name="desc" rows="3" placeholder="Descreva o problema ou o serviço pedido"></textarea></label>
  ${catChips(null)}<div id="rb"></div>
  <div class="g2"><label>Prioridade<select name="prio"><option value="normal">Normal</option><option value="urgente">Urgente</option></select></label><label>Solicitante<input name="sol" required></label></div>
@@ -752,6 +773,7 @@ function formOS(vid){modal(`<form data-f="os"><input type="hidden" name="from" v
 function formEditarOS(o){const v=S.veiculos.find(x=>x.id===o.veiculo_id),fotos=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura');modal(`<form data-f="osEdit"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="removeAttachments" value=""><h3>Editar OS</h3><p class="mu">${v?esc(v.placa)+' — '+esc(v.marca)+' '+esc(v.modelo):'Ordem de serviço'}</p>
  <label>O que está acontecendo<textarea name="desc" rows="3" required maxlength="5000">${esc(o.descricao)}</textarea></label>
  ${catChips(cat(o.categoria)?o.categoria:'x')}
+ <div class="g2"><label>KM na abertura<input name="km" type="number" min="0" step="1" value="${o.km??''}"></label><label>HS na abertura<input name="hs" type="number" min="0" step="0.1" value="${o.hs??''}"></label></div>
  <div class="g2"><label>Prioridade<select name="prio"><option value="normal" ${o.prioridade!=='urgente'?'selected':''}>Normal</option><option value="urgente" ${o.prioridade==='urgente'?'selected':''}>Urgente</option></select></label><label>Solicitante<input name="sol" required maxlength="120" value="${esc(o.solicitante||'')}"></label></div>
  <section class="detail-block"><b>Anexos da abertura</b>${fotos.length?`<div class="existing-os-photos">${fotos.map(a=>`<div class="sr existing-os-photo" data-existing-photo="${a.id}"><img src="${esc(fsrc(a))}" alt="${esc(a.legenda||'Foto anexada')}"><span>${esc(a.legenda||'Foto anexada')}</span><button type="button" data-a="rmExistingOSFoto" data-p="${a.id}" aria-label="Remover anexo">×</button></div>`).join('')}</div>`:'<p class="mu">Nenhuma foto anexada à abertura.</p>'}<p class="mu">Você pode adicionar novas fotos ou remover as existentes.</p><div class="sg" id="sg"></div></section>
  <p class="err" id="ferr"></p><div class="ac">${FOTOBTN}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar alterações</button></div></form>`)}
@@ -789,7 +811,7 @@ function motoristasRows(){
  return L.map(v=>`<button class="vehicle-card" data-a="abrir" data-p="${v.id}">
   <span class="vehicle-plate">${plate(v.placa)}</span>
   <span class="vehicle-main"><strong>${esc(v.marca)} <b>${esc(v.modelo)}</b></strong><span class="vehicle-sub">${esc(v.ano||'—')} <i>·</i> ${esc(v.cor||'Cor não informada')}</span>
-  <span class="vehicle-meta"><span><small>Setor</small><b>${esc(v.setor||'—')}</b></span><span><small>KM</small><b>${fk(v.km)}</b></span></span></span>
+  <span class="vehicle-meta"><span><small>Setor</small><b>${esc(v.setor||'—')}</b></span><span><small>Leituras</small><b>${esc(leitura(info(v).km,info(v).hs)||'—')}</b></span></span></span>
   <span class="vehicle-side"><span class="vehicle-open">Ver histórico ›</span></span>
  </button>`).join('');
 }
@@ -802,13 +824,13 @@ function motoristaVeiculo(){
   <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
    <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO</span><h2>${esc(v.marca)} <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-ok">${esc(v.setor||'Frota')}</em></div></div>
   </div>
-  <div class="vehicle-specs"><div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div><div><small>Quilometragem</small><strong>${fk(v.km)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div><div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div><div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${v.prox_km||v.prox_data?[v.prox_km?'aos '+fk(v.prox_km):'',v.prox_data?'em '+fd(v.prox_data):''].filter(Boolean).join(' ou '):'Não definida'}</strong></div></div>
+  <div class="vehicle-specs"><div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div><div><small>KM atual</small><strong>${fk(info(v).km)}</strong></div><div><small>HS atual</small><strong>${fh(info(v).hs)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div><div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div><div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${[v.prox_km!=null?'aos '+fk(v.prox_km):'',v.prox_hs!=null?'aos '+fh(v.prox_hs):'',v.prox_data?'em '+fd(v.prox_data):''].filter(Boolean).join(' ou ')||'Não definida'}</strong></div></div>
  </section>
  <section class="card vehicle-section"><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${os.length} registros</p>
  ${os.length?os.map(o=>`<article class="os ${o.status==='resolvida'?'rs':''}"><div class="hd" style="justify-content:space-between"><b>${dataHoraEvento(o.aberta_em,o.data)}</b><em class="bd b-${o.status==='aberta'?'wn':'ok'}">${o.status==='aberta'?'Aberta':'Resolvida'}</em></div><p>${scan(o.descricao).h}</p>${o.prioridade==='urgente'?'<em class="bd b-er">Urgente</em>':''}${o.resolvida_em?`<p class="mu">Resolvida em ${dataHoraEvento(o.resolvida_em_hora,o.resolvida_em||o.data)}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma ordem de serviço registrada.</p>'}
  </section>
  <div class="hd vehicle-history-heading"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${rev.length} registros</p></div></div>
- ${rev.length?rev.map(r=>`<article class="card"><div class="hd" style="justify-content:space-between"><em class="bd b-${r.tipo==='preventiva'?'ok':'wn'}">${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</em><b>${dataHoraEvento(r.registrada_em,r.data)}</b></div><p class="mu">${fk(r.km)}</p><p>${scan(textoCorrecao(r,r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id))).h}</p>${r.pecas?`<p class="mu">Peças e materiais: ${esc(r.pecas)}</p>`:''}${r.prox_km||r.prox_data?`<p class="mu">Próxima revisão: ${r.prox_km?fk(r.prox_km):''} ${r.prox_data?'· '+fd(r.prox_data):''}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma revisão cadastrada para este veículo.</p>'}`
+ ${rev.length?rev.map(r=>`<article class="card"><div class="hd" style="justify-content:space-between"><em class="bd b-${r.tipo==='preventiva'?'ok':'wn'}">${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</em><b>${dataHoraEvento(r.registrada_em,r.data)}</b></div><p class="mu">${esc(leitura(r.km,r.hs)||'Leituras não informadas')}</p><p>${scan(textoCorrecao(r,r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id))).h}</p>${r.pecas?`<p class="mu">Peças e materiais: ${esc(r.pecas)}</p>`:''}${r.prox_km||r.prox_data?`<p class="mu">Próxima revisão: ${r.prox_km?fk(r.prox_km):''} ${r.prox_data?'· '+fd(r.prox_data):''}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma revisão cadastrada para este veículo.</p>'}`
 }
 function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, modelo, marca ou setor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
 function motoristasView(){return view.id?motoristaVeiculo():motoristasLista()}
@@ -828,8 +850,8 @@ function veiRows(anim){
  return L.map(({v,i},n)=>`<button class="vehicle-card ${i.st}" data-a="abrir" data-p="${v.id}" ${anim===false?'':`style="animation:rise .45s both;animation-delay:${n*35}ms"`}>
   <span class="vehicle-plate">${plate(v.placa)}</span>
   <span class="vehicle-main"><strong>${esc(v.marca)} <b>${esc(v.modelo)}</b></strong><span class="vehicle-sub">${esc(v.ano)} <i>·</i> ${esc(v.cor||'Cor não informada')}</span>
-  <span class="vehicle-meta"><span><small>KM atual</small><b>${fk(i.km)}</b></span><span><small>Setor</small><b>${esc(v.setor)||'—'}</b></span></span></span>
-  <span class="vehicle-side"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em><span>${osBadge(osAb(v.id))}</span><span>${vBadge(v.id,E)}</span><span class="vehicle-open">Ver veículo ›</span></span>
+  <span class="vehicle-meta"><span><small>Leituras atuais</small><b>${esc(leitura(i.km,i.hs)||'—')}</b></span><span><small>Setor</small><b>${esc(v.setor)||'—'}</b></span></span></span>
+  <span class="vehicle-side"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em><span>${counterBadges(i)}</span><span>${osBadge(osAb(v.id))}</span><span>${vBadge(v.id,E)}</span><span class="vehicle-open">Ver veículo ›</span></span>
  </button>`).join('')
 }
 function veiLista(){
@@ -848,7 +870,7 @@ function histCtl(i){const rs=i.rs,h=HH();if(!rs.length)return'';
 function revItem(r,open,k){
  const os=r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id),tipo=os?'Correção concluída':r.tipo==='preventiva'?'Revisão preventiva':'Revisão corretiva';
  return`<li class="history-item" style="--i:${Math.min(k,8)}"><button type="button" class="history-card" data-a="rv" data-p="${r.id}">
- <span class="history-top"><span class="history-type ${os?'resolved':r.tipo}">${tipo}</span><b>${dataHoraEvento(r.registrada_em,r.data)}</b><span class="history-km">${fk(r.km)}</span><span class="history-toggle">Ver detalhes ›</span></span>
+ <span class="history-top"><span class="history-type ${os?'resolved':r.tipo}">${tipo}</span><b>${dataHoraEvento(r.registrada_em,r.data)}</b><span class="history-km">${esc(leitura(r.km,r.hs)||'—')}</span><span class="history-toggle">Ver detalhes ›</span></span>
  <span class="history-description cl">${scan(textoCorrecao(r,r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id))).h}</span><span class="history-foot">${os&&os.solicitante?'Solicitante: '+esc(os.solicitante)+' · ':''}${esc(r.mecanico_nome)}${r.custo?' · '+fm(r.custo):''}</span></button></li>`}
 
 function osHistoricaItem(o){return`<li class="history-item"><button type="button" class="history-card" data-a="osDetalhe" data-p="${o.id}"><span class="history-top"><span class="history-type linked">Ordem de serviço concluída</span><b>${dataHoraEvento(o.resolvida_em_hora,o.resolvida_em||o.data)}</b><span class="history-toggle">Ver detalhes ›</span></span><span class="history-description cl">${scan(o.descricao).h}</span><span class="history-foot">${esc(o.solicitante||'Solicitante não informado')} · sem revisão vinculada</span></button></li>`}
@@ -889,7 +911,7 @@ function timelineChamado(ordens,revisoes){
   if(ev.tipo==='inicio'){
    titulo='OS aberta';resumo=o.descricao;classe='original';dot='original';
    const fotos=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura');
-   conteudo=`<p><b>Problema informado:</b> ${scan(o.descricao).h}</p><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p><p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Não informada')}</p>${fotos.length?`<h4>Fotos da abertura</h4>${galeria(fotos)}`:''}`;
+   conteudo=`<p><b>Problema informado:</b> ${scan(o.descricao).h}</p><p><b>Leituras na abertura:</b> ${esc(leitura(o.km,o.hs)||'Não informadas')}</p><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p><p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Não informada')}</p>${fotos.length?`<h4>Fotos da abertura</h4>${galeria(fotos)}`:''}`;
   }else if(ev.tipo==='ret'){
    titulo='OS reaberta'+(r.numero?' · '+r.numero:'');resumo=r.descricao_retorno||'O mesmo problema voltou';classe='reopened';dot='reopen';
    conteudo=`<p><b>Problema original:</b> ${scan(r.descricao_anterior||o?.descricao||'').h}</p><p><b>Reaberta por:</b> ${esc(r.responsavel||'Não informado')}</p>${r.descricao_retorno?`<p><b>Detalhe deste retorno:</b> ${scan(r.descricao_retorno).h}</p>`:'<p class="mu">Sem detalhe adicional; foi registrado o retorno do mesmo problema.</p>'}`;
@@ -899,7 +921,7 @@ function timelineChamado(ordens,revisoes){
   }else{
    titulo='Correção realizada';resumo=textoCorrecao(r,o);classe='resolved';dot='resolved';
    const fotos=[...new Map([...fotosDe(a=>a.revisao_id===r.id),...fotosDe(a=>a.os_id===o?.id&&a.etapa==='resposta')].map(a=>[a.id||a.caminho||a.url,a])).values()];
-   conteudo=`<p><b>O que foi feito:</b> ${scan(textoCorrecao(r,o)).h}</p><p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Quilometragem:</b> ${fk(r.km)}</p>${r.custo&&Number(r.custo)>0?`<p><b>Custo:</b> ${fm(r.custo)}</p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${fotos.length?`<h4>Fotos da correção</h4>${galeria(fotos)}`:''}`;
+   conteudo=`<p><b>O que foi feito:</b> ${scan(textoCorrecao(r,o)).h}</p><p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Leituras:</b> ${esc(leitura(r.km,r.hs)||'Não informadas')}</p>${r.custo&&Number(r.custo)>0?`<p><b>Custo:</b> ${fm(r.custo)}</p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${fotos.length?`<h4>Fotos da correção</h4>${galeria(fotos)}`:''}`;
   }
   return `<details class="case-flow-item ${classe}" data-accordion-key="${ev.tipo}:${ev.id||r?.id||o.id}"><summary><span class="case-flow-dot ${dot}"></span><span class="case-flow-content"><b>${titulo}</b><small>${quando}${ev.tipo==='rev'&&r.km?' · '+fk(r.km):''}</small><span>${scan(resumo).h}</span>${ev.tipo==='rev'&&r.custo&&Number(r.custo)>0?`<em>${fm(r.custo)}</em>`:''}</span><span class="case-flow-arrow">⌄</span></summary><div class="case-flow-extra"><div class="case-flow-inner">${conteudo}</div></div></details>`;
  }).join('')}</div>`;
@@ -914,7 +936,7 @@ function detalheOS(o){
 function detalheRevisao(r){
  const o=r.os_id&&S.ordens_servico.find(x=>x.id===r.os_id),v=S.veiculos.find(x=>x.id===r.veiculo_id);
  const titulo=o?'HISTÓRICO DA CORREÇÃO':'HISTÓRICO DA REVISÃO';
- modal(`<div class="detail-dialog case-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${titulo}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3><p class="mu">${dataHoraEvento(r.registrada_em,r.data)} · ${fk(r.km)}</p></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
+ modal(`<div class="detail-dialog case-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${titulo}</span><h3>${esc(v?.placa||'Veículo')} · ${r.tipo==='preventiva'?'Preventiva':'Corretiva'}</h3><p class="mu">${dataHoraEvento(r.registrada_em,r.data)} · ${esc(leitura(r.km,r.hs)||'Leituras não informadas')}</p></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
  ${timelineChamado(o?[o]:[],[r])}
  ${o&&o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button><button class="btn pri" data-a="reabrirOS" data-p="${o.id}">Reabrir OS</button></div>`:''}</div>`)
 }
@@ -924,13 +946,13 @@ function veiDet(){
  return`<button class="link vehicle-back" data-a="abrir">‹ Voltar para veículos</button>
  <section class="vehicle-hero" style="--i:1">
   <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
-   <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO CADASTRADO</span><h2><span>${esc(v.marca)}</span> <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(oa)}${vBadge(v.id)}</div></div>
+   <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO CADASTRADO</span><h2><span>${esc(v.marca)}</span> <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${counterBadges(i)}${osBadge(oa)}${vBadge(v.id)}</div></div>
   </div>
   <details class="compact-accordion vehicle-spec-accordion" data-accordion-key="vehicle-specs:${v.id}"><summary><b>Dados do veículo</b><span class="mu" style="margin-left:8px;font-size:12px">${esc(v.ano)||'—'} · ${esc(v.cor)||'Cor não informada'}</span></summary><div class="accordion-extra"><div class="vehicle-spec-inner"><div class="vehicle-specs">
    <div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div>
-   <div><small>Quilometragem</small><strong>${fk(i.km)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div>
+   <div><small>KM atual</small><strong>${fk(i.km)}</strong></div><div><small>HS atual</small><strong>${fh(i.hs)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div>
    <div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div>
-   <div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${i.pk||i.pd?[i.pk?'aos '+fk(i.pk):'',i.pd?'em '+fd(i.pd):''].filter(Boolean).join(' ou '):'Não definida'}</strong></div>
+   <div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${[i.pk!=null?'aos '+fk(i.pk):'',i.ph!=null?'aos '+fh(i.ph):'',i.pd?'em '+fd(i.pd):''].filter(Boolean).join(' ou ')||'Não definida'}</strong></div>
   </div></div></div></details>
   <div class="vehicle-actions"><button class="btn sm" data-a="editar" data-p="${v.id}">Editar veículo</button><button class="btn sm dg" data-a="excluir" data-p="${v.id}">Excluir veículo</button></div>
  </section>
@@ -943,7 +965,7 @@ function osRows(){
  const f=view.osf||'ab',q=norm(view.q),all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id)),L=all.filter(o=>(f==='all'||(f==='ab'?o.status==='aberta':o.status==='resolvida'))).filter(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return !q||norm([o.descricao,o.solicitante,o.prioridade,o.status,v?.placa,v?.marca,v?.modelo,v?.setor,cat(o.categoria)?.nome].join(' ')).includes(q)}).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.prioridade==='urgente')-(a.prioridade==='urgente'));
  if(!L.length)return `<p class="mu">${all.length?'Nenhuma OS encontrada com esses filtros.':'Nenhuma ordem de serviço cadastrada.'}</p>`;
  return L.map((o,k)=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id),ab=o.status==='aberta';return `<article class="vehicle-card os-list-card ${ab?'os-open':'os-done'}" data-a="osDetalhe" data-p="${o.id}" style="--i:${Math.min(k,8)}">
- <span class="vehicle-plate">${plate(v?.placa||'—')}</span><span class="vehicle-main"><strong>${esc(v?.marca||'')} <b>${esc(v?.modelo||'')}</b></strong><span class="vehicle-meta os-card-summary"><span><b>${scan(o.descricao).h}</b></span></span></span>
+ <span class="vehicle-plate">${plate(v?.placa||'—')}</span><span class="vehicle-main"><strong>${esc(v?.marca||'')} <b>${esc(v?.modelo||'')}</b></strong><span class="vehicle-meta os-card-summary"><span><b>${scan(o.descricao).h}</b></span><span class="mu">${esc(leitura(o.km,o.hs)||'Leituras não informadas')}</span></span></span>
  <span class="vehicle-side"><em class="bd b-${ab?(o.prioridade==='urgente'?'er':'wn'):'ok'}">${ab?'Aberta':'Resolvida'}</em>${osTags(o)}</span>
  <span class="os-list-actions">${podeEditarOS(o)?`<button class="btn sm" data-a="editarOS" data-p="${o.id}">Editar</button>`:''}${ab?`<button class="btn sm pri" data-a="resolver" data-p="${o.id}">Resolver</button>`:(podeEditarOS(o)||P.admin)?`<button class="btn sm" data-a="reabrirOS" data-p="${o.id}">Reabrir</button>`:''}${P.admin?`<button class="btn sm dg" data-a="excluirOS" data-p="${o.id}">Excluir</button>`:''}</span></article>`}).join('')}
 function osLista(){
