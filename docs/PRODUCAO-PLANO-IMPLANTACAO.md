@@ -216,3 +216,21 @@ Na produção, o primeiro acionamento autenticado de `motoristas-admin` com aç�
 7. Só depois liberar o login do motorista e promover o frontend.
 
 O job deve ser criado via `cron.schedule()` e removido via `cron.unschedule()`; nunca inserir/alterar diretamente `cron.job`. A documentação oficial descreve esse padrão e recomenda Vault para tokens. <https://supabase.com/docs/guides/functions/schedule-functions>
+
+
+## Dry-run transacional executado no próprio Supabase de produção
+
+O rascunho SQL completo foi executado contra o schema real de produção, mas dentro de uma transação encerrada com `ROLLBACK`. Isso permitiu testar a compatibilidade das alterações sem persistir nenhuma mudança.
+
+O ensaio incluiu:
+- adição simulada dos campos de timestamp e `retornos`;
+- alteração simulada da nulabilidade de `mecanico_id` e adição de `tipo_perfil`;
+- criação simulada da tabela de configuração;
+- criação/substituição das funções SQL;
+- simulação temporária da conta existente `wagner` como motorista, com `pode_gerenciar_usuarios=true` e `mecanico_id=NULL`;
+- verificação de que `omega_usuario_ativo()` e `omega_pode_gerenciar_usuarios()` retornam `false`;
+- verificação de que os RPCs de Vault não são executáveis por `anon`/ `authenticated` e são executáveis por `service_role`.
+
+Resultado: transação concluída sem erro e revertida. A consulta posterior confirmou que a produção continua sem as colunas `tipo_perfil` e `retornos`; os dados existentes não foram alterados.
+
+Esse é um dry-run real no schema de produção, não um backup restaurado nem um teste de interface. Ainda são obrigatórios backup restaurável, provisionamento real das Edge Functions e credenciais, testes autenticados e validação final.
