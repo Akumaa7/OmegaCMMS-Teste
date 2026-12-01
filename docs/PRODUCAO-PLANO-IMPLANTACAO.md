@@ -443,3 +443,20 @@ As permissões finais verificadas continuam:
 - `service_role`: com acesso à configuração e à RPC de segredo, conforme necessário ao backend.
 
 Nenhum desses ensaios alterou os registros operacionais do projeto de teste além da aplicação da migration aditiva e dos índices/constraint; as tentativas de teste de integridade foram rejeitadas sem alterar os dados.
+
+
+## Limitação confirmada do plano Supabase Free: backup
+
+A organização está no plano Free. A documentação oficial confirma que o Free **não possui backups automáticos**; é necessário gerar exportação manual com Supabase CLI/pg_dump e guardar uma cópia fora do Supabase. Backups diários automáticos estão disponíveis no Pro ou superior. Além disso, o dump do banco não inclui os arquivos armazenados pelo Storage API: os objetos do bucket privado `os-fotos` precisam de backup separado.
+
+Referências oficiais:
+- https://supabase.com/kb/faqs/platform/free-plan-backups
+- https://supabase.com/docs/guides/platform/backups
+
+Por isso, não existe um snapshot restaurável pronto para esta implantação. O backup precisa incluir:
+1. dump lógico do banco (incluindo Auth e metadados);
+2. cópia dos objetos do bucket `os-fotos`;
+3. teste de restauração do dump em PostgreSQL isolado;
+4. conferência de integridade dos arquivos e referências do Storage.
+
+A ferramenta de execução desta sessão não oferece `pg_dump`, acesso ao pooler com senha do banco, nem exportação/restore de Storage. Não vou declarar backup realizado nem liberar a migration de produção sem isso.
