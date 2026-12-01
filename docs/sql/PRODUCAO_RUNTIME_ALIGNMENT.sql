@@ -88,6 +88,28 @@ $function$;
 REVOKE ALL ON FUNCTION omega_private.omega_usuario_ativo() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION omega_private.omega_usuario_ativo() TO authenticated;
 
+-- Defesa em profundidade: motorista nunca satisfaz a função administrativa.
+CREATE OR REPLACE FUNCTION omega_private.omega_pode_gerenciar_usuarios()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET row_security = off
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.omega_acessos oa
+    WHERE oa.user_id = auth.uid()
+      AND oa.ativo IS TRUE
+      AND oa.tipo_perfil <> 'motorista'
+      AND oa.pode_gerenciar_usuarios IS TRUE
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION omega_private.omega_pode_gerenciar_usuarios() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION omega_private.omega_pode_gerenciar_usuarios() TO authenticated;
+
 -- Os RPCs abaixo só podem ser chamados pelo service_role (Edge Functions).
 CREATE OR REPLACE FUNCTION public.omega_motoristas_set_secret(p_name text, p_secret text)
 RETURNS void
