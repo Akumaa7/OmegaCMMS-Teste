@@ -376,3 +376,24 @@ Essa simulação valida a lógica de RLS e grants, mas não substitui um login r
 5. **Produção:** continuam pendentes backup restaurável, migration revisada, secrets exclusivos, extensões/cron, publicação coordenada das funções e frontend e smoke tests. Produção permanece intocada.
 
 A próxima etapa só pode avançar após a assistência necessária do responsável pelo painel/contas para backup restaurável e testes autenticados. Não liberar produção com base apenas em testes SQL simulados.
+
+
+## Revisão adicional da migration incremental — 30/11/2026
+
+O rascunho `docs/sql/PRODUCAO_RUNTIME_ALIGNMENT.sql` recebeu dois reforços após comparar os schemas reais de teste e produção:
+
+- Constraint de integridade para garantir que somente o perfil `motorista` possa ter `mecanico_id IS NULL`; perfis `mecanico` e `administrador` precisam manter vínculo com mecânico.
+- Índices nas FKs de retorno de OS/revisão e no vínculo de configuração de motorista, cobrindo os avisos de FK sem índice encontrados nos Advisors.
+
+O rascunho atualizado foi executado novamente em transação com `ROLLBACK` tanto no projeto de teste quanto no projeto de produção. As duas execuções terminaram sem erro. Isso é validação de compatibilidade, não aplicação persistente. A produção continua sem as colunas/tabela de motorista e sem a constraint nova; nada foi gravado nela.
+
+### Revisão estática da tela de motorista
+
+A leitura do frontend e da Edge Function confirmou:
+- a tela de motorista usa uma lista própria e pesquisa por placa, chassi, marca, modelo, ano, cor e setor;
+- a tela abre os detalhes do veículo e mostra OS e revisões em modo de leitura;
+- o fluxo de motorista não renderiza as áreas de criação/edição do mecânico;
+- a Edge Function exige JWT válido, valida conta ativa e perfil exato `motorista`, valida expiração e sessão atualizada e só então lê os dados com service role;
+- a tela de motorista não recebe a senha; a consulta de senha é restrita à função administrativa `motoristas-admin`.
+
+Ainda falta o teste real no aparelho e com token de login emitido pelo Supabase. A revisão de código e a simulação de RLS não substituem esse teste.
