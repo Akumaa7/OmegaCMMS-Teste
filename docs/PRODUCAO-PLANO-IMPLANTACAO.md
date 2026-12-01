@@ -410,3 +410,22 @@ Ainda falta o teste real no aparelho e com token de login emitido pelo Supabase.
 A organização Supabase está no plano **Free**. A documentação oficial informa que a proteção contra senhas vazadas (Have I Been Pwned) está disponível no plano Pro ou superior. Portanto, o aviso `Leaked Password Protection Disabled` não pode ser corrigido nas configurações atuais sem upgrade. A senha automática dos motoristas é gerada aleatoriamente e longa; para senhas manuais de funcionários, continuar usando senhas fortes e não reutilizadas. Referência: https://supabase.com/docs/guides/auth/password-security
 
 O aviso de múltiplas policies SELECT em `mecanicos` é de desempenho, não uma permissão extra para motoristas: as duas policies combinam as condições de leitura e não foram alteradas sem necessidade. Os índices de FKs foram adicionados ao rascunho incremental; os avisos atuais permanecem até uma migration real ser aplicada, o que ainda depende do processo de implantação versionado.
+
+
+## Migration incremental versionada e aplicada no teste
+
+A migration `omega_runtime_alignment` foi aplicada com sucesso somente no projeto Supabase de teste. O Supabase registrou a versão `20261201020203`, e o arquivo correspondente foi versionado no repositório:
+
+- `supabase/migrations/20261201020203_omega_runtime_alignment.sql`
+- https://github.com/Akumaa7/OmegaCMMS-Teste/blob/main/supabase/migrations/20261201020203_omega_runtime_alignment.sql
+- O conteúdo do arquivo versionado foi comparado com o rascunho executado; ambos correspondem exatamente após remover os delimitadores de transação do rascunho.
+
+Verificação após aplicação:
+- constraint `omega_acessos_perfil_vinculo_check` presente;
+- índices `omega_motoristas_config_user_id_idx`, `ordens_servico_retorno_de_idx` e `revisoes_retorno_de_idx` presentes;
+- `authenticated` continua sem SELECT em `omega_motoristas_config`;
+- o histórico do Supabase de teste contém a versão `20261201020203`.
+
+O Advisor do teste deixou de reportar FKs sem índice após a aplicação. Permanecem os avisos de `pg_net` no schema `public`, policies permissivas duplicadas em `mecanicos` e índices ainda não utilizados. O RLS sem policy em `omega_motoristas_config` é intencional porque a tabela não concede privilégios a `anon`/ `authenticated` e é acessada apenas pelo backend.
+
+**Importante:** isso versiona e reconcilia esta migration nova, mas não resolve o histórico antigo incompleto/divergente do repositório. Não criar arquivos retroativos nem marcar migrations antigas como aplicadas sem recuperar e comparar o SQL efetivamente executado. A migration nova ainda não foi aplicada em produção.
