@@ -484,7 +484,7 @@ function info(v){
  let st=states.length?states.sort((a,b)=>rank[b]-rank[a])[0]:(u?'ok':'sem');
  return{rs,km,hs,u,st,stKm,stHs,stData,pk,ph,pd}
 }
-const ST={sem:['Sem intervalo','mu'],ok:['Em dia','ok'],prox:['Revisão próxima','wn'],venc:['Revisão vencida','er']};
+const ST={sem:['Sem revisões','mu'],ok:['Em dia','ok'],prox:['Revisão próxima','wn'],venc:['Revisão vencida','er']};
 const counterBadges=i=>[['KM','stKm'],['HS','stHs'],['Data','stData']].filter(([,k])=>i[k]!=='sem').map(([n,k])=>`<em class="bd b-${ST[i[k]][1]}">${n}: ${ST[i[k]][0]}</em>`).join('');
 const plate=(p,c)=>`<span class="pl ${c||''}"><i>BRASIL</i><b>${esc(p)}</b></span>`;
 let dbold=false;
