@@ -429,3 +429,17 @@ Verificação após aplicação:
 O Advisor do teste deixou de reportar FKs sem índice após a aplicação. Permanecem os avisos de `pg_net` no schema `public`, policies permissivas duplicadas em `mecanicos` e índices ainda não utilizados. O RLS sem policy em `omega_motoristas_config` é intencional porque a tabela não concede privilégios a `anon`/ `authenticated` e é acessada apenas pelo backend.
 
 **Importante:** isso versiona e reconcilia esta migration nova, mas não resolve o histórico antigo incompleto/divergente do repositório. Não criar arquivos retroativos nem marcar migrations antigas como aplicadas sem recuperar e comparar o SQL efetivamente executado. A migration nova ainda não foi aplicada em produção.
+
+
+### Revalidação após a migration versionada
+
+Depois de aplicar `20261201020203_omega_runtime_alignment` no teste, a simulação de RLS foi repetida e manteve o resultado esperado: motorista enxerga zero linhas de veículos, OS, revisões e anexos diretamente; enxerga somente o próprio cadastro em `omega_acessos`. Marcos continua com `omega_usuario_ativo=true` e `omega_pode_gerenciar_usuarios=true`.
+
+A constraint de vínculo também foi testada: tentativa de deixar o cadastro de Marcos (perfil não motorista) sem `mecanico_id` foi rejeitada pelo banco, e a consulta posterior confirmou que o vínculo permaneceu intacto. O cadastro motorista continua com `mecanico_id` nulo.
+
+As permissões finais verificadas continuam:
+- `anon`: sem SELECT na tabela de configuração;
+- `authenticated`: sem SELECT na tabela de configuração e sem EXECUTE na RPC de segredo;
+- `service_role`: com acesso à configuração e à RPC de segredo, conforme necessário ao backend.
+
+Nenhum desses ensaios alterou os registros operacionais do projeto de teste além da aplicação da migration aditiva e dos índices/constraint; as tentativas de teste de integridade foram rejeitadas sem alterar os dados.
