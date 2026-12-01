@@ -3,7 +3,7 @@
 -- 1) aplicar PRODUCAO_RUNTIME_ALIGNMENT.sql;
 -- 2) implantar motoristas-admin com verify_jwt=false e autenticação interna validada;
 -- 3) executar a ação setup como Marcos (isso cria omega_motoristas_cron_secret);
--- 4) criar no Vault os secrets project_url e publishable_key com valores exclusivos de PRODUÇÃO.
+-- 4) criar no Vault os secrets project_url e secret_key com valores exclusivos de PRODUÇÃO.
 --
 -- Não contém URLs, chaves ou senhas em texto. Não copiar o job do projeto de teste.
 
@@ -23,7 +23,7 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='project_url')
-     OR NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='publishable_key')
+     OR NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='secret_key')
      OR NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='omega_motoristas_cron_secret') THEN
     RAISE EXCEPTION 'Faltam secrets de produção no Vault. Não agendando.';
   END IF;
@@ -63,13 +63,7 @@ SELECT cron.schedule(
       'apikey',(
         SELECT decrypted_secret
         FROM vault.decrypted_secrets
-        WHERE name='publishable_key'
-        LIMIT 1
-      ),
-      'Authorization','Bearer ' || (
-        SELECT decrypted_secret
-        FROM vault.decrypted_secrets
-        WHERE name='publishable_key'
+        WHERE name='secret_key'
         LIMIT 1
       ),
       'x-omega-cron-secret',(
