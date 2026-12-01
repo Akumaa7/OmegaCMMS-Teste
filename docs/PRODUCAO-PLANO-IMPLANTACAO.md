@@ -159,3 +159,37 @@ Ainda não foi possível validar com credenciais reais de motorista. Antes da pu
 - a renovação de senha invalida sessões anteriores sem bloquear a conta administrativa.
 
 A execução do ensaio SQL no banco de teste não equivale a uma restauração/ensaio em cópia da produção. Não há snapshot restaurado nem backup de produção validado neste trabalho.
+
+
+## Ensaio de permissões SQL (transacional)
+
+Foi executado um ensaio adicional no Supabase de teste usando a conta motorista existente:
+1. Dentro de uma transação, o indicador `pode_gerenciar_usuarios` da conta motorista foi temporariamente elevado para `true`.
+2. O contexto JWT foi simulado como essa conta.
+3. As versões propostas de `omega_usuario_ativo()` e `omega_pode_gerenciar_usuarios()` foram chamadas.
+4. O teste exigiu que ambas retornassem `false` e confirmou que os RPCs do Vault não são executáveis por `anon`/ `authenticated`, mas são executáveis por `service_role`.
+5. A transação terminou em `ROLLBACK`; o indicador real da conta motorista permaneceu `false`.
+
+Resultado: ensaio aprovado, sem alterações persistidas no cadastro.
+
+## Fotografia de dados comparativa (somente contagens)
+
+No momento da auditoria:
+| Tabela | Teste | Produção |
+|---|---:|---:|
+| Veículos | 4 | 4 |
+| Ordens de serviço | 9 | 4 |
+| Revisões | 12 | 4 |
+| Mecânicos | 1 | 2 |
+| Acessos | 2 | 2 |
+| Auditoria | 45 | 44 |
+
+Os conjuntos de dados não são iguais. A implantação deve alterar somente a estrutura necessária e preservar integralmente os registros existentes na produção; não copiar o banco de teste por cima dela.
+
+## Estado dos deploys no teste
+
+- `motoristas-dados`: versão 3, JWT obrigatório.
+- `gerenciar-usuarios`: versão 4, JWT obrigatório, bloqueio explícito de perfil motorista.
+- `motoristas-admin`: versão 5, autenticação própria para administrador e segredo de cron; não alterar `verify_jwt=false` sem redesenhar essa autenticação.
+
+Os deploys foram confirmados como ativos pela API do Supabase. Não foi realizado login real automatizado nem teste visual de interface; isso ainda precisa ser feito com credenciais controladas.
