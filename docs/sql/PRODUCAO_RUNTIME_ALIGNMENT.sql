@@ -12,8 +12,8 @@ BEGIN
      OR to_regclass('public.revisoes') IS NULL
      OR to_regclass('public.omega_acessos') IS NULL
      OR to_regclass('public.omega_auditoria') IS NULL
-     OR to_regclass('omega_private.omega_usuario_ativo()') IS NULL
-     OR to_regclass('omega_private.omega_pode_gerenciar_usuarios()') IS NULL
+     OR to_regprocedure('omega_private.omega_usuario_ativo()') IS NULL
+     OR to_regprocedure('omega_private.omega_pode_gerenciar_usuarios()') IS NULL
   THEN
     RAISE EXCEPTION 'Pre-requisitos do OmegaCMMS ausentes. Interrompendo sem aplicar alterações.';
   END IF;
