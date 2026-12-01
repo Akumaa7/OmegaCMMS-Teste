@@ -3,7 +3,7 @@
 -- 1) aplicar PRODUCAO_RUNTIME_ALIGNMENT.sql;
 -- 2) implantar motoristas-admin com verify_jwt=false e autenticação interna validada;
 -- 3) executar a ação setup como Marcos (isso cria omega_motoristas_cron_secret);
--- 4) criar no Vault os secrets project_url e secret_key com valores exclusivos de PRODUÇÃO.
+-- 4) criar no Vault os secrets project_url e publishable_key com valores exclusivos de PRODUÇÃO.
 --
 -- Não contém URLs, chaves ou senhas em texto. Não copiar o job do projeto de teste.
 
@@ -22,8 +22,12 @@ BEGIN
     RAISE EXCEPTION 'Supabase Vault não está disponível.';
   END IF;
 
+  IF to_regprocedure('extensions.hmac(bytea,bytea,text)') IS NULL THEN
+    RAISE EXCEPTION 'pgcrypto/ HMAC não está disponível no schema extensions.';
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='project_url')
-     OR NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='secret_key')
+     OR NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='publishable_key')
      OR NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name='omega_motoristas_cron_secret') THEN
     RAISE EXCEPTION 'Faltam secrets de produção no Vault. Não agendando.';
   END IF;
@@ -51,6 +55,12 @@ SELECT cron.schedule(
   'omega-motoristas-password-rotation',
   '0 * * * *',
   $job$
+  WITH request AS (
+    SELECT
+      '{"action":"rotate"}'::jsonb AS body,
+      floor(extract(epoch FROM clock_timestamp()))::bigint AS ts,
+      (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name='omega_motoristas_cron_secret' LIMIT 1) AS signing_secret
+  )
   SELECT net.http_post(
     url := (
       SELECT decrypted_secret
@@ -63,19 +73,23 @@ SELECT cron.schedule(
       'apikey',(
         SELECT decrypted_secret
         FROM vault.decrypted_secrets
-        WHERE name='secret_key'
+        WHERE name='publishable_key'
         LIMIT 1
       ),
-      'x-omega-cron-secret',(
-        SELECT decrypted_secret
-        FROM vault.decrypted_secrets
-        WHERE name='omega_motoristas_cron_secret'
-        LIMIT 1
+      'x-omega-cron-timestamp',request.ts::text,
+      'x-omega-cron-signature',encode(
+        extensions.hmac(
+          convert_to(request.ts::text || '.' || request.body::text,'UTF8'),
+          convert_to(request.signing_secret,'UTF8'),
+          'sha256'
+        ),
+        'hex'
       )
     ),
-    body := '{"action":"rotate"}'::jsonb,
+    body := request.body,
     timeout_milliseconds := 10000
-  );
+  )
+  FROM request;
   $job$
 );
 
@@ -87,3 +101,8 @@ SELECT cron.schedule(
 -- WHERE jobid=(SELECT jobid FROM cron.job
 --              WHERE jobname='omega-motoristas-password-rotation')
 -- ORDER BY start_time DESC LIMIT 10;
+
+-- Segurança: a fila do pg_net contém somente a publishable key (pública),
+-- timestamp e assinatura HMAC temporária. O segredo de assinatura nunca é enviado.
+-- A função receptora aceita a assinatura por até 300 segundos e a operação
+-- rotate é idempotente: após uma rotação bem-sucedida, chamadas repetidas são ignoradas.
