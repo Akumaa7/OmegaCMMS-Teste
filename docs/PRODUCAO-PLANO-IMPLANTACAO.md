@@ -34,7 +34,7 @@ A comparação confirmou que as colunas de timestamps e retornos não existem em
 ## Edge Functions
 
 Estado observado:
-- Teste: `gerenciar-usuarios` (versão 3, JWT obrigatório), `motoristas-admin` (versão 5, JWT desativado e autenticação própria/segredo de cron), `motoristas-dados` (versão 2, JWT obrigatório).
+- Teste: `gerenciar-usuarios` (versão 4, JWT obrigatório), `motoristas-admin` (versão 7, JWT desativado e autenticação própria/segredo de cron), `motoristas-dados` (versão 3, JWT obrigatório).
 - Produção: somente `gerenciar-usuarios` (versão 1).
 
 Antes de ativar o frontend novo, publicar e validar as funções compatíveis com ele. A função `gerenciar-usuarios` atualizada consulta `tipo_perfil`; portanto, não pode ser publicada antes da migração dessa coluna.
@@ -190,7 +190,7 @@ Os conjuntos de dados não são iguais. A implantação deve alterar somente a e
 
 - `motoristas-dados`: versão 3, JWT obrigatório.
 - `gerenciar-usuarios`: versão 4, JWT obrigatório, bloqueio explícito de perfil motorista.
-- `motoristas-admin`: versão 5, autenticação própria para administrador e segredo de cron; não alterar `verify_jwt=false` sem redesenhar essa autenticação.
+- `motoristas-admin`: versão 7, autenticação própria para administrador e segredo de cron; não alterar `verify_jwt=false` sem redesenhar essa autenticação.
 
 Os deploys foram confirmados como ativos pela API do Supabase. Não foi realizado login real automatizado nem teste visual de interface; isso ainda precisa ser feito com credenciais controladas.
 
