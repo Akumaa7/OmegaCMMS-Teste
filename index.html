@@ -557,7 +557,7 @@ function cadeias(vid){const os=S.ordens_servico.filter(o=>o.veiculo_id===vid),us
 function textoCorrecao(r,o){let d=String(r?.descricao||'').trim();if(o&&d.startsWith('Resposta à OS:')){d=d.slice('Resposta à OS:'.length).trim();const base=String(o.descricao||'').trim();if(base&&norm(d).startsWith(norm(base)))d=d.slice(base.length).trim()}return d||String(r?.descricao||'')}
 function fluxo(vid){
  const grupos=cadeias(vid),ids=new Set(grupos.flatMap(g=>g.map(e=>e.o?.id).filter(Boolean)));
- const isolados=S.ordens_servico.filter(o=>o.veiculo_id===vid&&!ids.has(o.id)).map(o=>[{o,r:null}]);
+ const isolados=S.ordens_servico.filter(o=>o.veiculo_id===vid&&!ids.has(o.id)).map(o=>{const rs=S.revisoes.filter(r=>r.os_id===o.id);return rs.length?rs.map(r=>({o,r})):[{o,r:null}]});
  const todos=[...grupos,...isolados].sort((a,b)=>{const x=a.flatMap(e=>[e.o?.aberta_em||e.o?.data,e.r?.registrada_em||e.r?.data]).filter(Boolean).sort().at(-1)||'',y=b.flatMap(e=>[e.o?.aberta_em||e.o?.data,e.r?.registrada_em||e.r?.data]).filter(Boolean).sort().at(-1)||'';return String(y).localeCompare(String(x))});
  const pendentes=todos.filter(g=>g.some(e=>e.o?.status==='aberta'));
  return pendentes.map(g=>{
@@ -884,7 +884,7 @@ function timelineChamado(ordens,revisoes){
  revisoes.forEach(r=>{const o=ordens.find(x=>x.id===r.os_id)||S.ordens_servico.find(x=>x.id===r.os_id)||null;eventos.push({tipo:'rev',o,r,instante:r.registrada_em||r.data,ordem:1})});
  eventos.sort((a,b)=>{const ta=Date.parse(a.instante||'')||instanteHistorico({data:a.instante||a.o?.data}),tb=Date.parse(b.instante||'')||instanteHistorico({data:b.instante||b.o?.data});return ta-tb||a.ordem-b.ordem});
  return `<div class="case-flow">${eventos.map((ev,i)=>{
-  const o=ev.o,r=ev.r,quando=ev.instante?dataHoraEvento(ev.instante):'Data não registrada';
+  const o=ev.o,r=ev.r,quando=ev.instante?dataHoraEvento(String(ev.instante).includes('T')?ev.instante:null,ev.instante):'Data não registrada';
   let titulo='',resumo='',classe='',dot='',conteudo='';
   if(ev.tipo==='inicio'){
    titulo='OS aberta';resumo=o.descricao;classe='original';dot='original';
@@ -906,7 +906,7 @@ function timelineChamado(ordens,revisoes){
 }
 function detalheOS(o){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),revisoes=S.revisoes.filter(x=>x.os_id===o.id);
- modal(`<div class="detail-dialog case-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">HISTÓRICO DO CHAMADO</span><h3>${esc(v?.placa||'Veículo')} · ${o.status==='aberta'?'Em atendimento':'Resolvida'}</h3><p class="mu">Acompanhe todas as etapas deste mesmo chamado.</p></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
+ modal(`<div class="detail-dialog case-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">HISTÓRICO DO CHAMADO</span><h3>${esc(v?.placa||'Veículo')} · ${o.status==='aberta'?'Em atendimento':'Resolvida'}</h3></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
  ${timelineChamado([o],revisoes)}
  <div class="ac" style="margin-top:12px">${podeEditarOS(o)?`<button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button>`:''}${o.status==='aberta'?`<button class="btn pri" data-a="resolver" data-p="${o.id}">Resolver e registrar revisão</button>`:(podeEditarOS(o)||P.admin)?`<button class="btn pri" data-a="reabrirOS" data-p="${o.id}">Reabrir OS</button>`:''}${P.admin?`<button class="btn dg" data-a="excluirOS" data-p="${o.id}">Excluir OS</button>`:''}</div></div>`)
 }
