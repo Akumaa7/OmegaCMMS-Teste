@@ -34,12 +34,12 @@ A comparação confirmou que as colunas de timestamps e retornos não existem em
 ## Edge Functions
 
 Estado observado:
-- Teste: `gerenciar-usuarios` (versão 4, JWT obrigatório), `motoristas-admin` (versão 7, JWT desativado e autenticação própria/segredo de cron), `motoristas-dados` (versão 3, JWT obrigatório).
+- Teste: `gerenciar-usuarios` (versão 4, JWT obrigatório), `motoristas-admin` (versão 8, JWT desativado e autenticação `user`/`secret` via `@supabase/server`), `motoristas-dados` (versão 3, JWT obrigatório).
 - Produção: somente `gerenciar-usuarios` (versão 1).
 
 Antes de ativar o frontend novo, publicar e validar as funções compatíveis com ele. A função `gerenciar-usuarios` atualizada consulta `tipo_perfil`; portanto, não pode ser publicada antes da migração dessa coluna.
 
-A função `motoristas-admin` deve manter `verify_jwt=false` somente porque implementa autenticação própria: exige token Bearer validado para ações administrativas e um segredo separado para a chamada programada. Não remover essas verificações. A função `motoristas-dados` deve continuar com JWT obrigatório e validação do perfil, sessão e expiração.
+A função `motoristas-admin` mantém `verify_jwt=false` porque valida os dois modos dentro de `createSupabaseContext`: `user` para Marcos e `secret` para a chamada de cron. Além disso, a chamada de cron exige o segredo privado `x-omega-cron-secret`. Não remover essas verificações. A função `motoristas-dados` deve continuar com JWT obrigatório e validação do perfil, sessão e expiração.
 
 ## Rotação semanal de senha dos motoristas
 
@@ -190,7 +190,7 @@ Os conjuntos de dados não são iguais. A implantação deve alterar somente a e
 
 - `motoristas-dados`: versão 3, JWT obrigatório.
 - `gerenciar-usuarios`: versão 4, JWT obrigatório, bloqueio explícito de perfil motorista.
-- `motoristas-admin`: versão 7, autenticação própria para administrador e segredo de cron; não alterar `verify_jwt=false` sem redesenhar essa autenticação.
+- `motoristas-admin`: versão 8, aceita sessão `user` para ações administrativas e API `secret` para cron via `@supabase/server`; manter `verify_jwt=false` e as verificações internas adicionais.
 
 Os deploys foram confirmados como ativos pela API do Supabase. Não foi realizado login real automatizado nem teste visual de interface; isso ainda precisa ser feito com credenciais controladas.
 
@@ -287,3 +287,15 @@ A documentação atual do Supabase recomenda usar uma secret key (não uma publi
 Para a produção, habilitar `pg_net` com schema de extensão `extensions` (ex.: `CREATE EXTENSION pg_net WITH SCHEMA extensions;`) para evitar a instalação da extensão no schema `public`. A função de chamada continua sendo `net.http_post`. O projeto de teste tem a extensão antiga instalada em `public` e não deve ser alterado apenas para limpar o Advisor.
 
 O dry-run do cron foi repetido após a mudança para `secret_key`: preflight e agendamento passaram, e a transação foi revertida. A consulta pós-rollback confirmou que os secrets fictícios não permaneceram e que somente o job original do projeto de teste continua cadastrado.
+
+## Autenticação service-to-service da rotação (versão 8)
+
+A Edge Function `motoristas-admin` foi atualizada para usar `createSupabaseContext` de `@supabase/server@1` com os modos `auth: ["user","secret"]`:
+- chamadas do painel continuam usando JWT de usuário e verificam Marcos/permissão no banco;
+- chamadas do cron precisam apresentar uma secret key válida no cabeçalho `apikey`;
+- mesmo depois da validação da secret key, a função exige o segredo independente `x-omega-cron-secret` antes de executar `rotate`;
+- a função continua com `verify_jwt=false`, como exige a autenticação por secret key no handler.
+
+Deploy confirmado no teste: versão 8, ativa. Commit: https://github.com/Akumaa7/OmegaCMMS-Teste/commit/58273807c42c74187293ce41efcd2c065d26adfd
+
+A documentação do Supabase alerta que `pg_net` mantém temporariamente os cabeçalhos descriptografados em `net.http_request_queue` até enviar a requisição. Como o job usa secret key, restringir quem pode conectar diretamente ao banco e consultar objetos internos de `pg_net`; não conceder acesso de leitura a esse schema a usuários não confiáveis. <https://supabase.com/docs/guides/functions/schedule-functions>
