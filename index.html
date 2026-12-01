@@ -762,7 +762,7 @@ function formReabrirOS(o,relato=''){const v=S.veiculos.find(x=>x.id===o.veiculo_
 function formOS(vid){modal(`<form data-f="os"><input type="hidden" name="from" value="${vid||''}"><h3>Abrir OS</h3>
  <label>Pesquisar veículo<input id="os-vehicle-search" type="search" placeholder="Placa, chassi, marca, modelo ou cor…" autocomplete="off" aria-label="Pesquisar veículo para abrir OS"></label>
  <label>Veículo<select name="vid" required>${[...S.veiculos].sort((a,b)=>a.placa.localeCompare(b.placa)).map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.placa)}, ${esc(v.marca)} ${esc(v.modelo)}${v.setor?' — '+esc(v.setor):''}</option>`).join('')}</select></label>
- <div class="g2"><label>KM na abertura<input name="km" type="number" min="0" step="1" value="${(S.veiculos.find(x=>x.id===vid)||{}).km??''}"></label><label>HS na abertura<input name="hs" type="number" min="0" step="0.1" value="${(S.veiculos.find(x=>x.id===vid)||{}).hs??''}"></label></div>
+ <div class="g2"><label>KM na abertura<input name="km" type="number" min="0" step="1" value="${info(S.veiculos.find(x=>x.id===vid)||{id:null}).km??''}"></label><label>HS na abertura<input name="hs" type="number" min="0" step="0.1" value="${info(S.veiculos.find(x=>x.id===vid)||{id:null}).hs??''}"></label></div>
  <p class="mu" style="font-size:13px;margin:0 0 8px">Leituras atuais do equipamento; você pode informar uma, as duas ou deixar em branco.</p>
  <label>O que está acontecendo<textarea name="desc" rows="3" placeholder="Descreva o problema ou o serviço pedido"></textarea></label>
  ${catChips(null)}<div id="rb"></div>
@@ -823,7 +823,7 @@ function motoristaVeiculo(){
   <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
    <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO</span><h2>${esc(v.marca)} <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-ok">${esc(v.setor||'Frota')}</em></div></div>
   </div>
-  <div class="vehicle-specs"><div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div><div><small>Quilometragem</small><strong>${fk(v.km)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div><div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div><div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${v.prox_km||v.prox_data?[v.prox_km?'aos '+fk(v.prox_km):'',v.prox_data?'em '+fd(v.prox_data):''].filter(Boolean).join(' ou '):'Não definida'}</strong></div></div>
+  <div class="vehicle-specs"><div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div><div><small>KM atual</small><strong>${fk(info(v).km)}</strong></div><div><small>HS atual</small><strong>${fh(info(v).hs)}</strong></div><div><small>Setor</small><strong>${esc(v.setor)||'—'}</strong></div><div class="vehicle-spec-wide"><small>Chassi</small><strong>${esc(v.chassi)||'Não informado'}</strong></div><div class="vehicle-spec-wide"><small>Próxima revisão</small><strong>${[v.prox_km!=null?'aos '+fk(v.prox_km):'',v.prox_hs!=null?'aos '+fh(v.prox_hs):'',v.prox_data?'em '+fd(v.prox_data):''].filter(Boolean).join(' ou ')||'Não definida'}</strong></div></div>
  </section>
  <section class="card vehicle-section"><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${os.length} registros</p>
  ${os.length?os.map(o=>`<article class="os ${o.status==='resolvida'?'rs':''}"><div class="hd" style="justify-content:space-between"><b>${dataHoraEvento(o.aberta_em,o.data)}</b><em class="bd b-${o.status==='aberta'?'wn':'ok'}">${o.status==='aberta'?'Aberta':'Resolvida'}</em></div><p>${scan(o.descricao).h}</p>${o.prioridade==='urgente'?'<em class="bd b-er">Urgente</em>':''}${o.resolvida_em?`<p class="mu">Resolvida em ${dataHoraEvento(o.resolvida_em_hora,o.resolvida_em||o.data)}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma ordem de serviço registrada.</p>'}
@@ -850,7 +850,7 @@ function veiRows(anim){
   <span class="vehicle-plate">${plate(v.placa)}</span>
   <span class="vehicle-main"><strong>${esc(v.marca)} <b>${esc(v.modelo)}</b></strong><span class="vehicle-sub">${esc(v.ano)} <i>·</i> ${esc(v.cor||'Cor não informada')}</span>
   <span class="vehicle-meta"><span><small>Leituras atuais</small><b>${esc(leitura(i.km,i.hs)||'—')}</b></span><span><small>Setor</small><b>${esc(v.setor)||'—'}</b></span></span></span>
-  <span class="vehicle-side"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em><span>${osBadge(osAb(v.id))}</span><span>${vBadge(v.id,E)}</span><span class="vehicle-open">Ver veículo ›</span></span>
+  <span class="vehicle-side"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em><span>${counterBadges(i)}</span><span>${osBadge(osAb(v.id))}</span><span>${vBadge(v.id,E)}</span><span class="vehicle-open">Ver veículo ›</span></span>
  </button>`).join('')
 }
 function veiLista(){
@@ -910,7 +910,7 @@ function timelineChamado(ordens,revisoes){
   if(ev.tipo==='inicio'){
    titulo='OS aberta';resumo=o.descricao;classe='original';dot='original';
    const fotos=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura');
-   conteudo=`<p><b>Problema informado:</b> ${scan(o.descricao).h}</p><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p><p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Não informada')}</p>${fotos.length?`<h4>Fotos da abertura</h4>${galeria(fotos)}`:''}`;
+   conteudo=`<p><b>Problema informado:</b> ${scan(o.descricao).h}</p><p><b>Leituras na abertura:</b> ${esc(leitura(o.km,o.hs)||'Não informadas')}</p><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p><p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Não informada')}</p>${fotos.length?`<h4>Fotos da abertura</h4>${galeria(fotos)}`:''}`;
   }else if(ev.tipo==='ret'){
    titulo='OS reaberta'+(r.numero?' · '+r.numero:'');resumo=r.descricao_retorno||'O mesmo problema voltou';classe='reopened';dot='reopen';
    conteudo=`<p><b>Problema original:</b> ${scan(r.descricao_anterior||o?.descricao||'').h}</p><p><b>Reaberta por:</b> ${esc(r.responsavel||'Não informado')}</p>${r.descricao_retorno?`<p><b>Detalhe deste retorno:</b> ${scan(r.descricao_retorno).h}</p>`:'<p class="mu">Sem detalhe adicional; foi registrado o retorno do mesmo problema.</p>'}`;
@@ -945,7 +945,7 @@ function veiDet(){
  return`<button class="link vehicle-back" data-a="abrir">‹ Voltar para veículos</button>
  <section class="vehicle-hero" style="--i:1">
   <div class="vehicle-identity"><div class="vehicle-plate vehicle-plate-large">${plate(v.placa,'big')}</div>
-   <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO CADASTRADO</span><h2><span>${esc(v.marca)}</span> <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${osBadge(oa)}${vBadge(v.id)}</div></div>
+   <div class="vehicle-heading"><span class="vehicle-kicker">VEÍCULO CADASTRADO</span><h2><span>${esc(v.marca)}</span> <b>${esc(v.modelo)}</b></h2><div class="vehicle-status"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em>${counterBadges(i)}${osBadge(oa)}${vBadge(v.id)}</div></div>
   </div>
   <details class="compact-accordion vehicle-spec-accordion" data-accordion-key="vehicle-specs:${v.id}"><summary><b>Dados do veículo</b><span class="mu" style="margin-left:8px;font-size:12px">${esc(v.ano)||'—'} · ${esc(v.cor)||'Cor não informada'}</span></summary><div class="accordion-extra"><div class="vehicle-spec-inner"><div class="vehicle-specs">
    <div><small>Ano</small><strong>${esc(v.ano)||'—'}</strong></div><div><small>Cor</small><strong>${esc(v.cor)||'—'}</strong></div>
