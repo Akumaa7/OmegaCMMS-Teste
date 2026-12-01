@@ -268,3 +268,14 @@ Foi criado `docs/sql/PRODUCAO_MOTORISTAS_CRON.sql`. O script:
 - não contém URL, chave, senha nem referência fixa ao projeto de teste.
 
 Esse arquivo é um modelo revisado, não foi executado em produção. A extensão `pg_net` tem aviso de segurança no projeto de teste por estar registrada no schema `public`; revisar o schema suportado antes de habilitá-la em produção. O script valida a assinatura da função `net.http_post` antes de agendar.
+
+
+## Dry-run do script de cron
+
+O script `PRODUCAO_MOTORISTAS_CRON.sql` também foi ensaiado no Supabase de teste dentro de uma transação:
+- foram criados temporariamente secrets fictícios `project_url` e `publishable_key` no Vault;
+- o preflight de extensões, assinatura de `net.http_post`, Vault e secrets passou;
+- o job foi substituído e agendado com sucesso;
+- a transação foi revertida; a conferência posterior mostrou que os secrets fictícios não existem e que o job original de teste foi restaurado sem alteração.
+
+Nenhum agendamento foi deixado apontando para o endereço fictício. O job original de teste permanece ativo e continua apontando exclusivamente para o projeto de teste; não copiar esse job para produção.
