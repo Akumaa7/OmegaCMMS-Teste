@@ -58,6 +58,7 @@ SELECT cron.schedule(
   WITH request AS (
     SELECT
       '{"action":"rotate"}'::jsonb AS body,
+      '{"action":"rotate"}'::text AS body_text,
       floor(extract(epoch FROM clock_timestamp()))::bigint AS ts,
       (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name='omega_motoristas_cron_secret' LIMIT 1) AS signing_secret
   )
@@ -79,7 +80,7 @@ SELECT cron.schedule(
       'x-omega-cron-timestamp',request.ts::text,
       'x-omega-cron-signature',encode(
         extensions.hmac(
-          convert_to(request.ts::text || '.' || request.body::text,'UTF8'),
+          convert_to(request.ts::text || '.' || request.body_text,'UTF8'),
           convert_to(request.signing_secret,'UTF8'),
           'sha256'
         ),
