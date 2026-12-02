@@ -316,6 +316,12 @@ button:active{transform:scale(.985)}
 .case-flow-inner{min-height:0;overflow:hidden;padding:0 14px 0 38px;transition:padding .3s ease}
 .case-flow-item[open] .case-flow-inner{padding-top:10px;padding-bottom:13px}
 .case-flow-extra p{animation:accordionText .3s ease both}
+.case-flow-inner>p:nth-of-type(1){animation-delay:.025s}
+.case-flow-inner>p:nth-of-type(2){animation-delay:.055s}
+.case-flow-inner>p:nth-of-type(3){animation-delay:.085s}
+.case-flow-inner>p:nth-of-type(4){animation-delay:.115s}
+.case-flow-inner>p:nth-of-type(5){animation-delay:.145s}
+.case-flow-inner>h4{animation:accordionText .32s ease both;animation-delay:.08s}
 @keyframes accordionText{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .os-origin-accordion,.compact-accordion{transition:border-color .22s ease,box-shadow .22s ease}
 .os-origin-accordion>summary{transition:color .2s ease,background-color .2s ease}
@@ -955,7 +961,7 @@ function timelineChamado(ordens,revisoes){
   if(ev.tipo==='inicio'){
    titulo='OS aberta';resumo=o.descricao;classe='original';dot='original';
    const fotos=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura');
-   conteudo=`<p><b>Tipo de manutenção:</b> ${tipoNome(o.tipo)}</p><p><b>Problema informado:</b> ${scan(o.descricao).h}</p><p><b>Leituras na abertura:</b> ${esc(leitura(o.km,o.hs)||'Não informadas')}</p><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p><p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Não informada')}</p>${fotos.length?`<h4>Fotos da abertura</h4>${galeria(fotos)}`:''}`;
+   conteudo=`<p><b>Tipo de manutenção:</b> ${tipoNome(o.tipo)}</p><p><b>Leituras na abertura:</b> ${esc(leitura(o.km,o.hs)||'Não informadas')}</p><p><b>Solicitante:</b> ${esc(o.solicitante||'Não informado')}</p><p><b>Prioridade:</b> ${esc(o.prioridade||'Não informada')}</p><p><b>Categoria:</b> ${esc(cat(o.categoria)?.nome||'Não informada')}</p>${fotos.length?`<h4>Fotos da abertura</h4>${galeria(fotos)}`:''}`;
   }else if(ev.tipo==='ret'){
    titulo='OS reaberta'+(r.numero?' · '+r.numero:'');resumo=r.descricao_retorno||'O mesmo problema voltou';classe='reopened';dot='reopen';
    const fotos=fotosDe(a=>a.os_id===o?.id&&a.etapa==='reabertura:'+r.id);conteudo=`<p><b>Problema original:</b> ${scan(r.descricao_anterior||o?.descricao||'').h}</p><p><b>Reaberta por:</b> ${esc(r.responsavel||'Não informado')}</p>${r.descricao_retorno?`<p><b>Detalhe deste retorno:</b> ${scan(r.descricao_retorno).h}</p>`:'<p class="mu">Sem detalhe adicional; foi registrado o retorno do mesmo problema.</p>'}${fotos.length?`<h4>Fotos deste retorno</h4>${galeria(fotos)}`:''}`;
