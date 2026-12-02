@@ -20,6 +20,56 @@ jobs:
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+      - name: Preparar Node.js para validação
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar sintaxe dos scripts do aplicativo
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.items = []
+                  self.current = None
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() != "script":
+                      return
+                  attrs = dict(attrs)
+                  if "src" in attrs:
+                      self.current = None
+                      return
+                  kind = attrs.get("type", "").lower()
+                  if kind in ("application/json", "application/ld+json", "importmap", "speculationrules"):
+                      self.current = None
+                      return
+                  self.current = [kind, []]
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current[1].append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.current is not None:
+                      self.items.append(self.current)
+                      self.current = None
+
+          parser = Scripts()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if not parser.items:
+              raise SystemExit("Nenhum script inline JavaScript encontrado para validar.")
+          for number, (kind, chunks) in enumerate(parser.items, 1):
+              suffix = ".mjs" if kind == "module" else ".js"
+              Path(f"/tmp/omega-inline-{number}{suffix}").write_text("".join(chunks), encoding="utf-8")
+          print(f"{len(parser.items)} bloco(s) JavaScript inline encontrado(s).")
+          PY
+          for file in /tmp/omega-inline-*; do
+            [ -f "$file" ] || continue
+            node --check "$file"
+          done
+          node --check sw.js
       - name: Preparar arquivos
         uses: actions/upload-pages-artifact@v3
         with:
