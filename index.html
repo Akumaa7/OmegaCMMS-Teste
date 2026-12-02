@@ -971,7 +971,7 @@ function timelineChamado(ordens,revisoes){
   }else{
    titulo=tipoNome(r.tipo)+' realizada';resumo=textoCorrecao(r,o);classe='resolved';dot='resolved';
    const fotos=[...new Map([...fotosDe(a=>a.revisao_id===r.id),...fotosDe(a=>a.os_id===o?.id&&a.etapa==='resposta')].map(a=>[a.id||a.caminho||a.url,a])).values()];
-   conteudo=`<p><b>O que foi feito:</b> ${scan(textoCorrecao(r,o)).h}</p><p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Leituras:</b> ${esc(leitura(r.km,r.hs)||'Não informadas')}</p>${r.custo&&Number(r.custo)>0?`<p><b>Custo:</b> ${fm(r.custo)}</p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${fotos.length?`<h4>Fotos da correção</h4>${galeria(fotos)}`:''}`;
+   conteudo=`<p><b>Responsável:</b> ${esc(r.mecanico_nome||'Não informado')}</p><p><b>Leituras:</b> ${esc(leitura(r.km,r.hs)||'Não informadas')}</p>${r.custo&&Number(r.custo)>0?`<p><b>Custo:</b> ${fm(r.custo)}</p>`:''}${r.pecas?`<p><b>Peças utilizadas:</b> ${esc(r.pecas)}</p>`:''}${r.causa_raiz?`<p><b>Causa raiz:</b> ${esc(r.causa_raiz)}</p>`:''}${fotos.length?`<h4>Fotos da correção</h4>${galeria(fotos)}`:''}`;
   }
   return `<details class="case-flow-item ${classe}" data-accordion-key="${ev.tipo}:${ev.id||r?.id||o.id}"><summary><span class="case-flow-dot ${dot}"></span><span class="case-flow-content"><b>${titulo}</b><small>${quando}${ev.tipo==='rev'&&r.km?' · '+fk(r.km):''}</small><span>${scan(resumo).h}</span>${ev.tipo==='rev'&&r.custo&&Number(r.custo)>0?`<em>${fm(r.custo)}</em>`:''}</span><span class="case-flow-arrow">⌄</span></summary><div class="case-flow-extra"><div class="case-flow-inner">${conteudo}</div></div></details>`;
  }).join('')}</div>`;
