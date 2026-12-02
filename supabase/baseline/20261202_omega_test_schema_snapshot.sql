@@ -1,16 +1,15 @@
--- OMEGACMMS TESTE — SNAPSHOT DE ESTRUTURA
--- Capturado do banco TESTE ktqkmweyunyzqgxudrbg em 2026-12-02.
--- ATENÇÃO: ARQUIVO DE REFERÊNCIA, NÃO EXECUTAR DIRETAMENTE.
--- Não contém dados de negócio, usuários Auth, segredos Vault, fotos, nem Edge Functions.
--- Depende dos esquemas e funções gerenciados pelo Supabase (auth, storage, vault, extensions).
--- A recriação só deve ser tentada em projeto/branch descartável, após revisão e validação manual.
--- A ordem de criação foi separada em tabelas -> constraints -> funções -> policies -> triggers.
+-- OMEGACMMS TESTE — SNAPSHOT DE ESTRUTURA (2026-12-02)
+-- Referência para reconstrução controlada. NÃO executar diretamente nem em produção.
+-- Não inclui dados, usuários Auth, valores do Vault, objetos Storage ou Edge Functions.
+-- Depende dos esquemas/serviços gerenciados pelo Supabase: auth, storage, vault e extensions.
+-- Validar e adaptar em projeto/branch descartável antes de qualquer uso operacional.
 
 BEGIN;
+SET LOCAL search_path = public, extensions;
 
 CREATE SCHEMA IF NOT EXISTS omega_private;
 
--- 1. Tabelas de aplicação e arquivo interno.
+-- Tabelas (sem FKs nesta etapa)
 CREATE TABLE omega_private.pg_net_http_response_archive (
   id bigint NOT NULL,
   status_code integer,
@@ -134,7 +133,7 @@ CREATE TABLE public.veiculos (
   prox_hs numeric(12,1)
 );
 
--- 2. Chaves primárias, únicas e verificações.
+-- Constraints que não dependem de outras tabelas
 ALTER TABLE omega_private.pg_net_http_response_archive ADD CONSTRAINT pg_net_http_response_archive_pkey PRIMARY KEY (id, created);
 ALTER TABLE public.anexos ADD CONSTRAINT anexos_etapa_check CHECK ((etapa = ANY (ARRAY['abertura'::text, 'resposta'::text])) OR etapa ~ '^reabertura:[0-9a-fA-F-]{36}$'::text);
 ALTER TABLE public.anexos ADD CONSTRAINT anexos_pkey PRIMARY KEY (id);
@@ -166,7 +165,7 @@ ALTER TABLE public.veiculos ADD CONSTRAINT veiculos_pkey PRIMARY KEY (id);
 ALTER TABLE public.veiculos ADD CONSTRAINT veiculos_placa_key UNIQUE (placa);
 ALTER TABLE public.veiculos ADD CONSTRAINT veiculos_prox_hs_nonnegative CHECK (prox_hs IS NULL OR prox_hs >= 0::numeric);
 
--- 3. Relacionamentos (FKs) após todas as tabelas existirem.
+-- FKs somente depois de todas as tabelas existirem
 ALTER TABLE public.anexos ADD CONSTRAINT anexos_os_id_fkey FOREIGN KEY (os_id) REFERENCES ordens_servico(id) ON DELETE CASCADE;
 ALTER TABLE public.anexos ADD CONSTRAINT anexos_revisao_id_fkey FOREIGN KEY (revisao_id) REFERENCES revisoes(id) ON DELETE CASCADE;
 ALTER TABLE public.omega_acessos ADD CONSTRAINT omega_acessos_mecanico_id_fkey FOREIGN KEY (mecanico_id) REFERENCES mecanicos(id) ON DELETE RESTRICT;
@@ -179,7 +178,7 @@ ALTER TABLE public.revisoes ADD CONSTRAINT revisoes_os_id_fkey FOREIGN KEY (os_i
 ALTER TABLE public.revisoes ADD CONSTRAINT revisoes_retorno_de_fkey FOREIGN KEY (retorno_de) REFERENCES revisoes(id) ON DELETE SET NULL;
 ALTER TABLE public.revisoes ADD CONSTRAINT revisoes_veiculo_id_fkey FOREIGN KEY (veiculo_id) REFERENCES veiculos(id) ON DELETE CASCADE;
 
--- 4. Índices adicionais.
+-- Índices não pertencentes a PK/UNIQUE
 CREATE INDEX anexos_os_idx ON public.anexos USING btree (os_id);
 CREATE INDEX anexos_revisao_idx ON public.anexos USING btree (revisao_id);
 CREATE INDEX omega_auditoria_criado_em_idx ON public.omega_auditoria USING btree (criado_em DESC);
@@ -194,8 +193,7 @@ CREATE INDEX revisoes_retorno_de_idx ON public.revisoes USING btree (retorno_de)
 CREATE INDEX revisoes_vei_cat_idx ON public.revisoes USING btree (veiculo_id, categoria);
 CREATE INDEX revisoes_veiculo_idx ON public.revisoes USING btree (veiculo_id, data DESC);
 
--- 5. Funções. A validação de corpos fica temporariamente desabilitada porque
--- algumas funções referenciam helpers criados em seguida; valide depois no ambiente descartável.
+-- Funções do aplicativo
 SET LOCAL check_function_bodies = off;
 CREATE OR REPLACE FUNCTION omega_private.omega_anexo_revisao_proteger()
  RETURNS trigger
@@ -683,7 +681,7 @@ $function$
 
 SET LOCAL check_function_bodies = on;
 
--- 6. Permissões e RLS.
+-- Privilégios de schema e tabelas
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 REVOKE ALL ON SCHEMA omega_private FROM PUBLIC, anon, service_role;
 GRANT USAGE ON SCHEMA omega_private TO authenticated;
@@ -704,22 +702,34 @@ GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, UPDATE ON TABLE public.reviso
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.revisoes TO service_role;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, UPDATE ON TABLE public.veiculos TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.veiculos TO service_role;
-REVOKE ALL ON FUNCTION omega_private.omega_pode_excluir_revisao() FROM PUBLIC, anon, service_role;
+
+-- Revoga EXECUTE padrão e restaura apenas as permissões observadas no TESTE
+REVOKE ALL ON FUNCTION omega_private.omega_anexo_revisao_proteger() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_os_definir_criador() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_os_validar_delete() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_pode_excluir_revisao() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_pode_gerenciar_usuarios() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_registrar_auditoria() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_revisao_definir_horario() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_revisao_pode_editar(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_revisao_sincronizar_previsao_veiculo() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_revisao_tem_reincidencia(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_revisao_validar_delete() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_revisao_validar_update() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_private.omega_usuario_ativo() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_motoristas_get_secret(text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_motoristas_session_valid(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION omega_motoristas_set_secret(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION omega_private.omega_pode_excluir_revisao() TO authenticated;
-REVOKE ALL ON FUNCTION omega_private.omega_pode_gerenciar_usuarios() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION omega_private.omega_pode_gerenciar_usuarios() TO authenticated;
-REVOKE ALL ON FUNCTION omega_private.omega_revisao_pode_editar(uuid) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION omega_private.omega_revisao_pode_editar(uuid) TO authenticated;
-REVOKE ALL ON FUNCTION omega_private.omega_revisao_tem_reincidencia(uuid) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION omega_private.omega_revisao_tem_reincidencia(uuid) TO authenticated;
-REVOKE ALL ON FUNCTION omega_private.omega_usuario_ativo() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION omega_private.omega_usuario_ativo() TO authenticated;
-REVOKE ALL ON FUNCTION public.omega_motoristas_get_secret(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.omega_motoristas_get_secret(text) TO service_role;
-REVOKE ALL ON FUNCTION public.omega_motoristas_session_valid(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.omega_motoristas_session_valid(uuid, uuid) TO service_role;
-REVOKE ALL ON FUNCTION public.omega_motoristas_set_secret(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.omega_motoristas_set_secret(text, text) TO service_role;
+
+-- Row Level Security e políticas
 ALTER TABLE public.anexos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categorias ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mecanicos ENABLE ROW LEVEL SECURITY;
@@ -729,8 +739,6 @@ ALTER TABLE public.omega_motoristas_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ordens_servico ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.revisoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.veiculos ENABLE ROW LEVEL SECURITY;
-
--- 7. Policies de aplicação e do bucket (o bucket em si é provisionado separadamente).
 CREATE POLICY omega_anexos_criar_ativos ON public.anexos AS permissive FOR INSERT TO authenticated WITH CHECK (omega_private.omega_usuario_ativo());
 CREATE POLICY omega_anexos_editar_os_ou_marcos ON public.anexos AS permissive FOR UPDATE TO authenticated USING ((omega_private.omega_usuario_ativo() AND ((revisao_id IS NULL) OR omega_private.omega_pode_excluir_revisao()))) WITH CHECK ((omega_private.omega_usuario_ativo() AND ((revisao_id IS NULL) OR omega_private.omega_pode_excluir_revisao())));
 CREATE POLICY omega_anexos_excluir_os_ou_marcos ON public.anexos AS permissive FOR DELETE TO authenticated USING ((omega_private.omega_usuario_ativo() AND ((revisao_id IS NULL) OR omega_private.omega_pode_excluir_revisao())));
@@ -765,7 +773,7 @@ CREATE POLICY os_fotos_excluir_com_protecao_revisao ON storage.objects AS permis
 CREATE POLICY os_fotos_leitura_ativos ON storage.objects AS permissive FOR SELECT TO authenticated USING (((bucket_id = 'os-fotos'::text) AND omega_private.omega_usuario_ativo()));
 CREATE POLICY os_fotos_upload_ativos ON storage.objects AS permissive FOR INSERT TO authenticated WITH CHECK (((bucket_id = 'os-fotos'::text) AND omega_private.omega_usuario_ativo()));
 
--- 8. Triggers.
+-- Triggers
 CREATE TRIGGER omega_anexo_revisao_proteger BEFORE DELETE OR UPDATE ON anexos FOR EACH ROW EXECUTE FUNCTION omega_private.omega_anexo_revisao_proteger();
 CREATE TRIGGER omega_auditoria_anexos AFTER INSERT OR DELETE OR UPDATE ON anexos FOR EACH ROW EXECUTE FUNCTION omega_private.omega_registrar_auditoria();
 CREATE TRIGGER omega_auditoria_categorias AFTER INSERT OR DELETE OR UPDATE ON categorias FOR EACH ROW EXECUTE FUNCTION omega_private.omega_registrar_auditoria();
@@ -780,7 +788,7 @@ CREATE TRIGGER omega_revisao_validar_delete BEFORE DELETE ON revisoes FOR EACH R
 CREATE TRIGGER omega_revisao_validar_update BEFORE UPDATE ON revisoes FOR EACH ROW EXECUTE FUNCTION omega_private.omega_revisao_validar_update();
 CREATE TRIGGER omega_auditoria_veiculos AFTER INSERT OR DELETE OR UPDATE ON veiculos FOR EACH ROW EXECUTE FUNCTION omega_private.omega_registrar_auditoria();
 
--- 9. Comentários.
+-- Comentários
 COMMENT ON TABLE public.omega_acessos IS 'Vincula uma conta individual do Supabase a um mecanico. Escrita somente pelo backend administrativo.';
 COMMENT ON TABLE public.omega_auditoria IS 'Historico de alteracoes do OmegaCMMS. Os gatilhos serao ativados apos a migracao do login individual.';
 
