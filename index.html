@@ -622,6 +622,7 @@ function painel(){
 
 /* ---------- ações (clique) e formulários (submit) ---------- */
 const X={
+ historicoMecanico:id=>abrirHistoricoMecanico(id),
  close:()=>{pend=null;D.close()},sync:()=>sync(true),
  abrirPickerVeiOS:()=>{const f=D.querySelector('form[data-f="os"]');if(f)abrirPickerVeiOS(f)},
  fecharPickerVeiOS:()=>{const p=D.querySelector('.os-vehicle-picker');if(p)p.hidden=true},
@@ -1015,8 +1016,25 @@ function osLista(){
  return `<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, veículo, problema ou solicitante…" value="${esc(view.q)}" aria-label="Buscar ordem de serviço" autocomplete="off"><button class="btn pri" data-a="novaOS">Abrir OS</button></div>
  <div class="hd os-filters" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn sm ${(view.osf||'ab')==='all'?'pri':''}" data-a="osf" data-p="all">Todas (${all.length})</button><button class="btn sm ${(view.osf||'ab')==='ab'?'pri':''}" data-a="osf" data-p="ab">Abertas (${nAb})</button><button class="btn sm ${(view.osf||'ab')==='res'?'pri':''}" data-a="osf" data-p="res">Resolvidas (${nRe})</button></div><p class="mu" style="margin:0 0 12px">${all.length} ordens · mais recentes primeiro</p><div id="lista">${osRows()}</div>`}
 
+async function abrirHistoricoMecanico(id){
+ const m=S.mecanicos.find(x=>x.id===id);if(!m)return;
+ let userIds=[];
+ if(P.admin){
+  const {data,error}=await sb.functions.invoke('gerenciar-usuarios',{body:{action:'list'}});
+  if(error){toast('Não foi possível identificar as OS deste mecânico.');return}
+  userIds=(data?.users||[]).filter(u=>u.mecanico_id===m.id).map(u=>u.user_id);
+ }else if(S.me===m.id&&P.user)userIds=[P.user];
+ else{toast('Você só pode consultar o histórico da sua própria conta.');return}
+ const os=S.ordens_servico.filter(o=>userIds.includes(o.criado_por)).sort((a,b)=>String(b.aberta_em||b.data||'').localeCompare(String(a.aberta_em||a.data||'')));
+ const rev=S.revisoes.filter(r=>r.mecanico_nome===m.nome).sort((a,b)=>String(b.registrada_em||b.data||'').localeCompare(String(a.registrada_em||a.data||'')));
+ const veiculo=id=>{const v=S.veiculos.find(x=>x.id===id);return v?esc(v.placa)+' · '+esc(v.marca||'')+' '+esc(v.modelo||''):'Veículo não encontrado'};
+ const data=x=>x?new Date(x).toLocaleString('pt-BR'):'Data não informada';
+ const osHtml=os.length?os.map(o=>`<article class="detail-block" style="margin:8px 0"><div class="hd" style="justify-content:space-between"><b>${esc(o.status==='aberta'?'OS aberta':'OS resolvida')}</b><span class="mu">${esc(data(o.aberta_em||o.data))}</span></div><p style="margin:6px 0"><b>${veiculo(o.veiculo_id)}</b></p><p style="margin:4px 0">${scan(o.descricao||'Sem descrição').h}</p><small class="mu">Solicitante: ${esc(o.solicitante||'—')} · ${esc(o.prioridade||'normal')}</small></article>`).join(''):'<p class="mu">Nenhuma OS aberta por este mecânico foi encontrada.</p>';
+ const revHtml=rev.length?rev.map(r=>`<article class="detail-block" style="margin:8px 0"><div class="hd" style="justify-content:space-between"><b>${esc(r.tipo==='preventiva'?'Revisão preventiva':'Revisão corretiva')}</b><span class="mu">${esc(data(r.registrada_em||r.data))}</span></div><p style="margin:6px 0"><b>${veiculo(r.veiculo_id)}</b></p><p style="margin:4px 0">${scan(r.descricao||'Sem descrição').h}</p><small class="mu">KM: ${esc(r.km??'—')} · HS: ${esc(r.hs??'—')} · Custo: ${esc(Number(r.custo||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}))}</small>${r.pecas?`<p class="mu" style="margin:4px 0">Peças: ${esc(r.pecas)}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma revisão registrada por este mecânico foi encontrada.</p>';
+ modal(`<div><div class="hd" style="justify-content:space-between"><h3 style="margin:0">Histórico · ${esc(m.nome)}</h3><button type="button" class="btn sm" data-a="close">Fechar</button></div><p class="mu">${os.length} ${os.length===1?'OS':'OS'} · ${rev.length} ${rev.length===1?'revisão':'revisões'}</p><h4>Ordens de serviço abertas por ele</h4>${osHtml}<h4 style="margin-top:18px">Revisões registradas por ele</h4>${revHtml}</div>`);
+}
 function equipe(){
- return`<h2 style="margin-bottom:12px">Equipe de mecânicos</h2><p class="mu" style="margin:0 0 12px">Os perfis são vinculados às contas individuais. Para cadastrar um funcionário, use a área Contas de acesso.</p>${S.mecanicos.map((m,n)=>{const c=S.revisoes.filter(r=>r.mecanico_nome===m.nome).length;return`<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;--i:${n+1}"><div style="min-width:0"><b>${esc(m.nome)}${m.id===S.me?' (você)':''}</b><br><span class="mu">${c} ${c===1?'revisão':'revisões'}</span></div></div>`}).join('')}`;
+ return`<h2 style="margin-bottom:12px">Equipe de mecânicos</h2><p class="mu" style="margin:0 0 12px">Toque em um mecânico para consultar as ordens de serviço que abriu e as revisões que registrou.</p>${S.mecanicos.map((m,n)=>{const c=S.revisoes.filter(r=>r.mecanico_nome===m.nome).length;return`<div class="card" role="button" tabindex="0" data-a="historicoMecanico" data-p="${m.id}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;--i:${n+1};cursor:pointer"><div style="min-width:0"><b>${esc(m.nome)}${m.id===S.me?' (você)':''}</b><br><span class="mu">${c} ${c===1?'revisão':'revisões'} · consultar histórico</span></div><span aria-hidden="true">›</span></div>`}).join('')}`;
 }
 
 load();
