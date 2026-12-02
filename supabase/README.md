@@ -20,7 +20,7 @@ O banco TESTE registra **25 migrações aplicadas**. A pasta `migrations/` agora
 
 Três arquivos antigos foram movidos para `supabase/archive/` porque não eram migrações remotas reexecutáveis: um tinha timestamp divergente e configuração antiga do bucket; outro declarava expressamente que nunca foi executado; o arquivo de motoristas era uma consolidação posterior, com versão e agendamento antigos. Eles ficam preservados apenas como referência.
 
-**Não executar `supabase db push`, `supabase db reset` nem `supabase migration repair` para tentar resolver isso automaticamente.** O banco está funcionando e os SQLs originais dessas 11 versões não estão no repositório. A correção definitiva exige reconstruir um baseline completo a partir do esquema remoto, revisar o arquivo gerado e testar a recriação em um banco descartável antes de alterar o fluxo normal. Não inventar migrações vazias nem marcar versões como aplicadas sem ter o SQL correspondente.
+**Não executar `supabase db push`, `supabase db reset` nem `supabase migration repair` para tentar resolver isso automaticamente.** O banco está funcionando e os SQLs originais dessas 9 versões não estão no repositório. A correção definitiva exige reconstruir um baseline completo a partir do esquema remoto, revisar o arquivo gerado e testar a recriação em um banco descartável antes de alterar o fluxo normal. Não inventar migrações vazias nem marcar versões como aplicadas sem ter o SQL correspondente.
 
 As fontes correspondentes recuperadas e versionadas incluem também `20261130052450_privacidade_os_fotos.sql` e `20261201105147_fix_motoristas_admin_profile.sql`. As migrações recentes com fonte correspondente são:
 - `20261202021103_allow_reopening_attachment_stages.sql`
