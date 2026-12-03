@@ -618,7 +618,7 @@ const stag=(h,i)=>h.replace(/^<(\w+)/,`<$1 style="--i:${i}"`);
 function gate(f){if(!P.user)return toast('Entre com sua conta para continuar.');f()}
 
 /* ---------- categorias, retornos e reincidências ---------- */
-const RET_DIAS=90,RET_KM=5000,JAN=365; /* retorno: até 90 dias ou 5.000 km depois do conserto. Contagem de reincidência: últimos 12 meses */
+const JAN=365; /* janela de contagem de reincidência por categoria */
 const CAT0=[[41, "Freios", "#d9480f", "freio, pastilha, disco de freio, lona, tambor, abs, cilindro de roda"], [42, "Suspensão", "#1c7ed6", "suspensão, amortecedor, mola, pivô, bucha, bandeja, estabilizadora, batente, coxim, feixe"], [43, "Motor", "#7048e8", "motor, cabeçote, junta, biela, pistão, turbo, injetor, injeção, correia, fumaça"], [44, "Elétrica", "#e67700", "elétrica, bateria, alternador, partida, fusível, chicote, lâmpada, farol, sensor, módulo, curto"], [45, "Arrefecimento", "#0c8599", "arrefecimento, radiador, termostato, ventoinha, aditivo, superaquecimento"], [46, "Transmissão", "#2f9e44", "transmissão, câmbio, embreagem, diferencial, cardan, semieixo, homocinética"], [47, "Hidráulica", "#c2255c", "hidráulica, hidráulico, direção, retentor, mangueira hidráulica"], [48, "Pneus", "#5f6b7a", "pneu, calibragem, alinhamento, balanceamento, rodízio, estepe, roda"]],cats0=()=>CAT0.map(([n,nome,cor,palavras])=>({id:U(n),nome,cor,palavras}));
 const PAL=['#d9480f','#1c7ed6','#7048e8','#e67700','#0c8599','#2f9e44','#c2255c','#5f6b7a','#862e9c','#5c7cfa'];
 const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5),mes=d=>{const m=Math.max(1,Math.round(d/30));return m+(m>1?' meses':' mês')};
@@ -1066,7 +1066,7 @@ function osDetalhePagina(){
  const concl=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,pct=ps.length?Math.round(concl/ps.length*100):0;
  const status=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':'Aberta';
  const tone=o.status==='resolvida'?'ok':o.status==='parcialmente_concluida'?'info':'wn';
- const actions=`<div class="os-page-actions">${podeEditarOS(o)?`<button class="btn" data-a="editarOS" data-p="${o.id}">Editar dados</button>`:''}${o.status!=='resolvida'&&ps.some(p=>!['resolvido','nao_executado'].includes(p.status))?`<button class="btn pri" data-a="resolver" data-p="${o.id}">Resolver próximo problema</button>`:''}${o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?``:''}${P.admin?`<button class="btn dg" data-a="excluirOS" data-p="${o.id}">Excluir OS</button>`:''}</div>`;
+ const actions=`<div class="os-page-actions">${podeEditarOS(o)?`<button class="btn" data-a="editarOS" data-p="${o.id}">Editar dados</button>`:''}${o.status!=='resolvida'&&ps.some(p=>!['resolvido','nao_executado'].includes(p.status))?`<button class="btn pri" data-a="resolver" data-p="${o.id}">Resolver próximo problema</button>`:''}${P.admin?`<button class="btn dg" data-a="excluirOS" data-p="${o.id}">Excluir OS</button>`:''}</div>`;
  return `<div class="os-page">
   <button class="link os-page-back" data-a="osVoltar">← Voltar para ${view.osReturn?.tab==='vei'?'o veículo':view.osReturn?.tab==='eq'?'a equipe':'as ordens de serviço'}</button>
   <section class="os-page-hero">
@@ -1100,7 +1100,7 @@ function detalheRevisao(r){
  modal(`<div class="detail-dialog case-dialog"><div class="detail-dialog-head"><div><span class="vehicle-kicker">${titulo}</span><h3>${esc(v?.placa||'Veículo')} · ${tipoNome(r.tipo)}</h3><p class="mu">${dataHoraEvento(r.registrada_em,r.data)} · ${esc(leitura(r.km,r.hs)||'Leituras não informadas')}</p></div><button class="btn sm" type="button" data-a="close">Fechar ×</button></div>
  ${timelineChamado(o?[o]:[],[r])}
  ${editar||excluir?`<div class="ac" style="margin-top:12px;flex-wrap:wrap">${editar}${excluir}</div>`:''}
- ${o&&o.status==='resolvida'&&(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button></div>`:''}</div>`)
+ ${o&&o.status==='resolvida'&&podeEditarOS(o)?`<div class="ac" style="margin-top:12px"><button class="btn" data-a="editarOS" data-p="${o.id}">Editar OS</button></div>`:''}</div>`)
 }
 const hl=()=>{const v=S.veiculos.find(x=>x.id===view.id),e=$('#hl');if(v&&e)e.innerHTML=histList(info(v),true)};
 function veiDet(){
