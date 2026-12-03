@@ -1100,6 +1100,11 @@ X.reabrirOS=id=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o)return;const 
 function equipe(){return '<h2 style="margin-bottom:12px">Equipe de mecânicos</h2><p class="mu" style="margin:0 0 12px">Toque em um mecânico para consultar OS abertas por ele e execuções registradas. Problemas atribuídos também aparecem no histórico.</p>'+S.mecanicos.map((m,n)=>{const r=S.revisoes.filter(x=>x.mecanico_nome===m.nome).length,a=S.os_problemas.filter(p=>p.atribuido_mecanico_id===m.id).length;return '<div class="card" role="button" tabindex="0" data-a="historicoMecanico" data-p="'+m.id+'" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;--i:'+(n+1)+';cursor:pointer"><div><b>'+esc(m.nome)+(m.id===S.me?' (você)':'')+'</b><br><span class="mu">'+a+' problema(s) atribuído(s) · '+r+' execução(ões)</span></div><span>›</span></div>'}).join('')};
 
 
+
+const abrirHistoricoMecanicoOriginal=abrirHistoricoMecanico;
+abrirHistoricoMecanico=async id=>{await abrirHistoricoMecanicoOriginal(id);if(!D.open)return;const m=S.mecanicos.find(x=>x.id===id),host=D.firstElementChild;if(!m||!host)return;const assigned=S.os_problemas.filter(p=>p.atribuido_mecanico_id===id);const rows=assigned.length?assigned.map(p=>{const o=S.ordens_servico.find(x=>x.id===p.os_id),v=o&&S.veiculos.find(x=>x.id===o.veiculo_id);return '<article class="detail-block" role="button" tabindex="0" data-a="osDetalhe" data-p="'+p.os_id+'" style="margin:8px 0;cursor:pointer"><b>'+esc(cat(p.categoria)?.nome||'Outro')+' · '+pName(p.status)+'</b><p>'+scan(p.descricao).h+'</p><small class="mu">'+esc(v?.placa||'Veículo')+' · '+esc(v?.modelo||'')+'</small><small class="mu" style="display:block;color:var(--pr)">Toque para abrir a OS ›</small></article>'}).join(''):'<p class="mu">Nenhum problema atribuído a este mecânico.</p>';host.insertAdjacentHTML('beforeend','<h4 style="margin-top:18px">Problemas atribuídos a '+esc(m.nome)+'</h4>'+rows)};
+
+
 load();
 app();
 (async()=>{if(!sb)return;const {data}=await sb.auth.getSession();const ses=data&&data.session;if(!ses)return;
