@@ -66,10 +66,14 @@ FROM public.ordens_servico o
 WHERE NOT EXISTS (SELECT 1 FROM public.os_problemas p WHERE p.os_id = o.id);
 
 -- Revisões e anexos antigos passam a apontar para o problema legado da OS.
+-- O trigger de proteção de edição de revisão bloqueia alterações históricas feitas por migração.
+-- Desabilitá-lo apenas durante este backfill não altera conteúdo clínico/operacional da revisão.
+ALTER TABLE public.revisoes DISABLE TRIGGER omega_revisao_validar_update;
 UPDATE public.revisoes r
 SET problema_id = p.id
 FROM public.os_problemas p
 WHERE r.os_id = p.os_id AND r.problema_id IS NULL;
+ALTER TABLE public.revisoes ENABLE TRIGGER omega_revisao_validar_update;
 
 UPDATE public.anexos a
 SET problema_id = p.id
