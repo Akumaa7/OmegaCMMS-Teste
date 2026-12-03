@@ -400,7 +400,7 @@ button,.btn,.vehicle-card,.history-card{ -webkit-tap-highlight-color:transparent
 /* CONFIGURAÇÃO DO SUPABASE: preencha para ligar o servidor (a página publicada no Claude bloqueia
    chamadas externas, então lá o app roda no modo offline). Tabelas: veja supabase-setup.sql */
 const SUPABASE_URL='https://ktqkmweyunyzqgxudrbg.supabase.co',SUPABASE_KEY='sb_publishable_lLYiZQrBc3DxAAsBqMoPDQ_TN_w4hAk';
-const T=['mecanicos','veiculos','revisoes','ordens_servico','anexos','categorias'];
+const T=['mecanicos','veiculos','revisoes','ordens_servico','os_problemas','anexos','categorias'];
 const BUCKET='os-fotos',MAXPX=1280,QUAL=.72; /* fotos: lado maior de 1280 px, JPEG qualidade 72% (uns 100 a 250 KB cada) */
 const $=s=>document.querySelector(s),D=$('#dlg');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -419,7 +419,7 @@ if(sb)sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'&&P.use
 
 /* ---------- dados locais (cache) e fila de sincronização ---------- */
 function seed(){
- return {me:null,q:[],categorias:cats0(),mecanicos:[],veiculos:[],revisoes:[],ordens_servico:[],anexos:[]};
+ return {me:null,q:[],categorias:cats0(),mecanicos:[],veiculos:[],revisoes:[],ordens_servico:[],os_problemas:[],anexos:[]};
 }
 const cacheKey=()=>P.user?'omega-v2-user-'+P.user:'omega-v2';
 const save=()=>{try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}};
@@ -501,6 +501,17 @@ async function run(o){
  if(o.op==='fotoDel'){const z=await sb.from('anexos').delete().eq('id',o.id);if(z.error)throw z.error;const check=await sb.from('anexos').select('id').eq('id',o.id).maybeSingle();if(check.error)throw check.error;if(check.data)throw new Error('O servidor não confirmou a remoção da foto.');if(o.path){const rm=await sb.storage.from(BUCKET).remove([o.path]);if(rm.error)throw rm.error}return}
  if(o.t==='anexos'&&o.op==='up'){const b=await idb('readonly',s=>s.get(o.row.id));
   if(b){const r=await sb.storage.from(BUCKET).upload(o.row.caminho,b,{contentType:'image/jpeg',upsert:true});if(r.error)throw r.error}}
+ if(o.t==='os_problemas'&&o.op==='up'){
+  const row={...o.row};
+  /* A fila local pode conter uma versão antiga do problema sem criado_por.
+     Preserva o autor remoto quando a linha já existe; para uma linha nova,
+     usa o usuário autenticado da sessão atual. */
+  const existing=await sb.from('os_problemas').select('criado_por').eq('id',row.id).maybeSingle();
+  if(existing.error)throw existing.error;
+  row.criado_por=existing.data?existing.data.criado_por:P.user;
+  o.row=row;save();
+  const r=await sb.from('os_problemas').upsert(row);if(r.error)throw r.error;return;
+ }
  const r=o.op==='del'?await sb.from(o.t).delete().eq('id',o.id):o.t==='revisoes'?await sb.from(o.t).upsert(o.row,{onConflict:'id',ignoreDuplicates:true}):await sb.from(o.t).upsert(o.row);if(r.error)throw r.error}
 async function sync(manual){
  if(P.role==='motorista')return false;
