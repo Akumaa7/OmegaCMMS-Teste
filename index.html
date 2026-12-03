@@ -1095,6 +1095,11 @@ const revOriginal=F.rev;
 F.rev=async f=>{const pid=f.problem?.value||'',p=pid&&S.os_problemas.find(x=>x.id===pid),before=S.revisoes.length;if(pid&&!p)return $('#ferr').textContent='Problema não encontrado.';await revOriginal(f);if(pid){const r=S.revisoes.slice(before).find(x=>x.problema_id===pid);if(r){put('os_problemas',{...p,status:'resolvido',resolvido_em:new Date().toISOString(),resolvido_por:r.mecanico_nome,atribuido_mecanico_id:p.atribuido_mecanico_id||S.me||null});pRecalc(p.os_id);renderMain(false)}}};
 
 
+
+X.reabrirOS=id=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o)return;const a=psOf(o);if(a.length!==1)return toast('Abra a OS e reabra somente o problema que voltou.');const p=a[0];put('os_problemas',{...p,status:'pendente',resolvido_em:null,resolvido_por:null});pRecalc(id);renderMain(false);toast('Problema reaberto. A execução anterior foi preservada.')};
+function equipe(){return '<h2 style="margin-bottom:12px">Equipe de mecânicos</h2><p class="mu" style="margin:0 0 12px">Toque em um mecânico para consultar OS abertas por ele e execuções registradas. Problemas atribuídos também aparecem no histórico.</p>'+S.mecanicos.map((m,n)=>{const r=S.revisoes.filter(x=>x.mecanico_nome===m.nome).length,a=S.os_problemas.filter(p=>p.atribuido_mecanico_id===m.id).length;return '<div class="card" role="button" tabindex="0" data-a="historicoMecanico" data-p="'+m.id+'" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;--i:'+(n+1)+';cursor:pointer"><div><b>'+esc(m.nome)+(m.id===S.me?' (você)':'')+'</b><br><span class="mu">'+a+' problema(s) atribuído(s) · '+r+' execução(ões)</span></div><span>›</span></div>'}).join('')};
+
+
 load();
 app();
 (async()=>{if(!sb)return;const {data}=await sb.auth.getSession();const ses=data&&data.session;if(!ses)return;
