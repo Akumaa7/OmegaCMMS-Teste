@@ -402,10 +402,10 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 /* Página própria da OS, mantendo cartões, bordas e proporções do layout original */
 .os-page{max-width:900px;margin:0 auto;padding-bottom:24px;animation:rise .3s ease both}
 .os-page-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;font-size:14px}
-.os-page-hero{background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--pr);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:none}
-.os-page-hero-top,.os-page-title-row,.os-page-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.os-page-title-row{margin:10px 0 14px}.os-page-title-row h1{font-size:clamp(27px,5vw,36px)}.os-page-title-row p{margin:4px 0 0;color:var(--mu)}
-.os-page-title-row .pl{transform:scale(.78);transform-origin:right center}
+.os-page-hero{background:var(--sf);border:1px solid var(--ln);border-left:3px solid var(--pr);border-radius:10px;padding:10px 12px;margin-bottom:10px;box-shadow:none}
+.os-page-hero-top,.os-page-title-row,.os-page-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.os-page-title-row{margin:6px 0 8px;align-items:center}.os-page-title-row h1{font-size:clamp(19px,3.8vw,25px);line-height:1.08;margin:0}.os-page-title-row p{margin:2px 0 0;color:var(--mu);font-size:11px}
+.os-page-title-row .pl{transform:none;transform-origin:center}
 .os-page-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .os-page-stats>div{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
 .os-page-stats small,.os-page-meta{color:var(--mu);font-size:12px}.os-page-stats b{font:700 22px "Barlow Condensed",sans-serif}
@@ -575,24 +575,26 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .os-page-title-row h1{font-size:clamp(21px,4vw,29px);line-height:1.08;overflow-wrap:anywhere}
 .os-page-title-row p{margin:3px 0 0;color:var(--mu);font-size:12px}
 .os-page-vehicle-copy{min-width:0;flex:1}
-.os-page-plate{flex:none;display:flex;align-items:center;justify-content:center;padding-left:8px}
-.os-page-plate .pl{transform:none;max-width:100%}
-.os-page-plate .pl b{font-size:18px;line-height:1.05;padding:3px 8px;letter-spacing:.04em}
+.os-page-plate{flex:none;display:flex;align-items:center;justify-content:flex-end;padding:0;align-self:center}
+.os-page-plate .pl{transform:none;max-width:100%;min-width:94px;box-sizing:border-box}
+.os-page-plate .pl i{display:block;padding:2px 0;font-size:8px;line-height:1}
+.os-page-plate .pl b{display:block;font-size:17px;line-height:1.1;padding:3px 7px;letter-spacing:.035em;white-space:nowrap}
 .os-page-stats{display:none!important}
-.os-page-summary{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:5px 9px;margin:7px 0;font-size:11px;color:var(--mu)}
-.os-page-summary>b{color:var(--ink);font-weight:700}
-.os-page-summary .os-progress-track{grid-column:1/-1;margin:0;height:4px}
+.os-page-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 9px;margin:5px 0;font-size:11px;color:var(--mu)}
+.os-page-summary>b{color:var(--ink);font-weight:700;white-space:nowrap}
+.os-page-summary .os-progress-track{grid-column:1/-1;margin:0;height:3px}
 .os-page-cost{color:var(--ok);font-weight:700;white-space:nowrap}
-.os-page-meta{display:flex;gap:5px 12px;flex-wrap:wrap;margin-top:7px;color:var(--mu);font-size:11px}
+.os-page-meta{display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:6px;color:var(--mu);font-size:10px}
 .os-page-meta b{color:var(--ink)}
 .os-page-priority{font-weight:650}
 .os-page-priority.is-urgent{color:var(--er)}
 @media(max-width:560px){
- .os-page-hero{padding:10px 11px}
+ .os-page-hero{padding:9px 10px}
  .os-page-title-row{align-items:center}
- .os-page-title-row h1{font-size:21px}
- .os-page-plate .pl b{font-size:16px;padding:3px 6px}
- .os-page-summary{gap:5px 7px;font-size:10px}
+ .os-page-title-row h1{font-size:19px}
+ .os-page-plate .pl{min-width:88px}
+ .os-page-plate .pl b{font-size:15px;padding:3px 5px}
+ .os-page-summary{gap:4px 7px;font-size:10px}
 }
 
 </style>
@@ -1287,7 +1289,7 @@ function osDetalhePagina(){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o),revs=S.revisoes.filter(x=>x.os_id===o.id),concl=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,pct=ps.length?Math.round(concl/ps.length*100):0;
  const status=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':'Aberta',tone=o.status==='resolvida'?'ok':o.status==='parcialmente_concluida'||o.status==='em_andamento'?'status-progress':'er',total=revs.reduce((n,r)=>n+(Number(r.custo)||0),0);
  const actions='<div class="os-page-actions no-print"><button class="btn" data-a="copiarOS" data-p="'+o.id+'">Copiar para WhatsApp</button><button class="btn pri" data-a="solicitarPecas" data-p="'+o.id+'">Copiar solicitação de peças</button><button class="btn" data-a="imprimirOS">Imprimir / Salvar PDF</button>'+(podeEditarOS(o)?'<button class="btn" data-a="editarOS" data-p="'+o.id+'">Editar dados</button>':'')+(o.status!=='resolvida'&&ps.some(p=>!['resolvido','nao_executado'].includes(p.status))?'<button class="btn pri" data-a="resolver" data-p="'+o.id+'">Registrar próxima execução</button>':'')+(P.admin?'<button class="btn dg" data-a="excluirOS" data-p="'+o.id+'">Excluir OS</button>':'')+'</div>';
- return '<div class="os-page"><button class="link os-page-back no-print" data-a="osVoltar">← Voltar</button><section class="os-page-hero"><div class="os-page-hero-top"><span class="os-eyebrow">OMEGA CMMS · ORDEM DE SERVIÇO · '+numeroOS(o)+'</span><em class="bd b-'+tone+'">'+status+'</em></div><div class="os-page-title-row"><div class="os-page-vehicle-copy"><h1>'+esc(v?.marca||'')+' '+esc(v?.modelo||'')+'</h1><p>'+esc(v?.ano||'')+'</p></div>'+(v?'<div class="os-page-plate">'+plate(v.placa)+'</div>':'')+'</div><div class="os-page-summary"><span>'+ps.length+' problema(s)</span><b>'+concl+'/'+ps.length+' concluídos</b><div class="os-progress-track"><i style="width:'+pct+'%"></i></div>'+(total>0?'<span class="os-page-cost">Custo: '+fm(total)+'</span>':'')+'</div><div class="os-page-meta"><span>Aberta em <b>'+dataHoraEvento(o.aberta_em,o.data)+'</b></span><span>KM/HS <b>'+esc(leitura(o.km,o.hs)||'—')+'</b></span><span>Solicitante <b>'+esc(o.solicitante||'—')+'</b></span><span class="os-page-priority '+(o.prioridade==='urgente'?'is-urgent':'')+'">'+esc(o.prioridade==='urgente'?'Urgente':'Prioridade normal')+'</span></div></section>'+actions+'<section class="os-page-section"><div class="os-page-section-heading"><div><span class="vehicle-kicker">ACOMPANHAMENTO</span><h2>Problemas e execuções</h2></div><span class="bd">'+ps.length+' problema(s)</span></div><div class="status-legend"><span><i class="status-dot status-ok"></i> Resolvido</span><span><i class="status-dot status-progress"></i> Em andamento</span><span><i class="status-dot status-wait"></i> Aguardando peça</span><span><i class="status-dot status-er"></i> Aberto</span></div>'+(ps.length?ps.map((p,i)=>'<details class="os-page-accordion problem-accordion" data-accordion-key="os-problem:'+p.id+'" '+(i===0?'open':'')+'><summary><span class="os-page-acc-index">'+String(i+1).padStart(2,'0')+'</span><span class="os-page-acc-main"><b>'+esc(cat(p.categoria)?.nome||'Outro')+'</b><small>'+esc((p.descricao||'').slice(0,100))+'</small></span><em class="bd b-'+pTone(p.status)+'">'+pName(p.status)+'</em><span class="os-page-chevron">⌄</span></summary><div class="os-page-accordion-body">'+pCard(o,p)+'</div></details>').join(''):'<p class="mu">Esta OS ainda não possui problemas individuais cadastrados.</p>')+(o.status!=='resolvida'&&podeEditarOS(o)?'<button class="btn os-page-add no-print" data-a="addP" data-p="'+o.id+'">＋ Adicionar problema</button>':'')+'</section><section class="os-page-section"><details class="os-page-accordion" data-accordion-key="os-complementary"><summary><span class="os-page-acc-main"><b>Informações complementares</b><small>Dados administrativos e histórico de abertura</small></span><span class="os-page-chevron">⌄</span></summary><div class="os-page-accordion-body"><dl class="os-page-details"><dt>Tipo de manutenção</dt><dd>'+tipoNome(o.tipo)+'</dd><dt>Data e hora</dt><dd>'+dataHoraEvento(o.aberta_em,o.data)+'</dd><dt>Solicitante</dt><dd>'+esc(o.solicitante||'Não informado')+'</dd><dt>Responsável pelo encerramento</dt><dd>'+esc(o.resolvida_por||'Ainda não encerrada')+'</dd><dt>Revisões vinculadas</dt><dd>'+revs.length+'</dd></dl><div class="os-page-history">'+timelineChamado([o],revs)+'</div></div></details></section>'+actions+'</div>';
+ return '<div class="os-page"><button class="link os-page-back no-print" data-a="osVoltar">← Voltar</button><section class="os-page-hero"><div class="os-page-hero-top"><span class="os-eyebrow">OMEGA CMMS · ORDEM DE SERVIÇO · '+numeroOS(o)+'</span><em class="bd b-'+tone+'">'+status+'</em></div><div class="os-page-title-row"><div class="os-page-vehicle-copy"><h1>'+esc(v?.marca||'')+' '+esc(v?.modelo||'')+'</h1><p>'+esc(v?.ano||'')+'</p></div>'+(v?'<div class="os-page-plate">'+plate(v.placa)+'</div>':'')+'</div><div class="os-page-summary"><span>'+ps.length+' problema(s) · '+concl+' concluído(s)</span><b>'+pct+'%</b><div class="os-progress-track"><i style="width:'+pct+'%"></i></div>'+(total>0?'<span class="os-page-cost">Custo: '+fm(total)+'</span>':'')+'</div><div class="os-page-meta"><span>Aberta em <b>'+dataHoraEvento(o.aberta_em,o.data)+'</b></span><span>KM/HS <b>'+esc(leitura(o.km,o.hs)||'—')+'</b></span><span>Solicitante <b>'+esc(o.solicitante||'—')+'</b></span><span class="os-page-priority '+(o.prioridade==='urgente'?'is-urgent':'')+'">'+esc(o.prioridade==='urgente'?'Urgente':'Prioridade normal')+'</span></div></section>'+actions+'<section class="os-page-section"><div class="os-page-section-heading"><div><span class="vehicle-kicker">ACOMPANHAMENTO</span><h2>Problemas e execuções</h2></div><span class="bd">'+ps.length+' problema(s)</span></div><div class="status-legend"><span><i class="status-dot status-ok"></i> Resolvido</span><span><i class="status-dot status-progress"></i> Em andamento</span><span><i class="status-dot status-wait"></i> Aguardando peça</span><span><i class="status-dot status-er"></i> Aberto</span></div>'+(ps.length?ps.map((p,i)=>'<details class="os-page-accordion problem-accordion" data-accordion-key="os-problem:'+p.id+'" '+(i===0?'open':'')+'><summary><span class="os-page-acc-index">'+String(i+1).padStart(2,'0')+'</span><span class="os-page-acc-main"><b>'+esc(cat(p.categoria)?.nome||'Outro')+'</b><small>'+esc((p.descricao||'').slice(0,100))+'</small></span><em class="bd b-'+pTone(p.status)+'">'+pName(p.status)+'</em><span class="os-page-chevron">⌄</span></summary><div class="os-page-accordion-body">'+pCard(o,p)+'</div></details>').join(''):'<p class="mu">Esta OS ainda não possui problemas individuais cadastrados.</p>')+(o.status!=='resolvida'&&podeEditarOS(o)?'<button class="btn os-page-add no-print" data-a="addP" data-p="'+o.id+'">＋ Adicionar problema</button>':'')+'</section><section class="os-page-section"><details class="os-page-accordion" data-accordion-key="os-complementary"><summary><span class="os-page-acc-main"><b>Informações complementares</b><small>Dados administrativos e histórico de abertura</small></span><span class="os-page-chevron">⌄</span></summary><div class="os-page-accordion-body"><dl class="os-page-details"><dt>Tipo de manutenção</dt><dd>'+tipoNome(o.tipo)+'</dd><dt>Responsável pelo encerramento</dt><dd>'+esc(o.resolvida_por||'Ainda não encerrada')+'</dd><dt>Revisões vinculadas</dt><dd>'+revs.length+'</dd></dl><div class="os-page-history">'+timelineChamado([o],revs)+'</div></div></details></section>'+actions+'</div>';
 }
 function voltarDaOS(){
  const r=view.osReturn||{tab:'os',id:null,q:'',osf:'ab'};
