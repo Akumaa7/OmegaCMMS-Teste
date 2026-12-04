@@ -429,6 +429,24 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 @media(hover:hover){.os-work-card:hover{border-color:color-mix(in srgb,var(--pr) 35%,var(--ln))}.os-page-accordion:hover{border-color:color-mix(in srgb,var(--pr) 40%,var(--ln))}}
 @media(prefers-reduced-motion:reduce){.os-work-card,.problem-card,.problem-form-card,.os-progress-track i,.os-page,.os-page-accordion,.os-page-chevron,.os-page-accordion-body{transition:none!important;animation:none!important}}
 
+
+/* OS list v2 — hierarchy, progressive disclosure and mobile-first controls */
+.os-list-card-v2{display:flex;flex-direction:column;gap:11px;margin:0 0 11px;padding:14px 15px;background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--wn);border-radius:14px;box-shadow:0 2px 8px #10182808;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s;animation:osCardIn .24s both;animation-delay:calc(var(--i,0)*22ms)}
+.os-list-card-v2.is-done{border-left-color:var(--ok)}.os-list-card-v2:hover{transform:translateY(-1px);box-shadow:0 6px 18px #10182810}.os-list-card-v2:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.os-v2-top,.os-v2-footer,.os-v2-progress-label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.os-v2-number{font-size:11px;font-weight:800;letter-spacing:.045em;color:var(--mu)}
+.os-v2-status{font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--wn) 13%,var(--sf));color:var(--ink);white-space:nowrap}
+.os-v2-status.is-urgent{background:#c8102e18;color:#c8102e}.os-v2-status.is-complete{background:#1e8e5a18;color:#1e8e5a}
+.os-v2-vehicle{display:flex;align-items:center;gap:11px;min-width:0}.os-v2-plate{flex:0 0 auto}.os-v2-plate .pl b{font-size:15px;padding:3px 8px}
+.os-v2-vehicle-name{display:flex;flex-direction:column;gap:2px;min-width:0}.os-v2-vehicle-name strong{font-size:15px;line-height:1.3;overflow-wrap:anywhere}.os-v2-vehicle-name small{font-size:11px;color:var(--mu)}
+.os-v2-progress{display:flex;flex-direction:column;gap:6px}.os-v2-progress-label{font-size:11px;color:var(--mu)}.os-v2-progress-label b{font-weight:700;color:var(--ink)}
+.os-v2-progress-track{height:5px;border-radius:99px;background:var(--ln);overflow:hidden}.os-v2-progress-track i{display:block;height:100%;border-radius:inherit;background:var(--ok);transition:width .28s ease}
+.os-v2-footer{padding-top:2px;font-size:10px;color:var(--mu)}.os-v2-footer>span:first-child{min-width:0;overflow-wrap:anywhere}.os-v2-open-hint{color:var(--pr);font-weight:700;white-space:nowrap}
+.os-v2-actions{display:flex;justify-content:flex-end;gap:6px;padding-top:8px;border-top:1px solid var(--ln)}.os-v2-actions:empty{display:none}.os-v2-actions .btn{min-height:32px}
+@keyframes osCardIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:520px){.os-list-card-v2{padding:12px;gap:10px}.os-v2-vehicle-name strong{font-size:14px}.os-v2-footer{align-items:flex-start}.os-v2-actions{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){.os-list-card-v2{animation:none;transition:none}.os-v2-progress-track i{transition:none}}
+
 /* Acabamento final da lista de OS */
 .os-filters .btn.pri,.os-filters .btn.pri:focus{background:var(--er)!important;border-color:var(--er)!important;color:#fff!important;box-shadow:0 3px 10px #c8102e2b}
 .os-list-card{background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--wn);border-radius:15px;padding:14px 15px;box-shadow:0 2px 8px #10182808;gap:9px 13px}
@@ -1285,10 +1303,19 @@ function numeroOS(o){return Number.isFinite(Number(o?.numero))?'OS-'+String(Numb
  function osRows(){
  const f=view.osf||'ab',q=norm(view.q),all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id)),L=all.filter(o=>(f==='all'||(f==='ab'?o.status!=='resolvida':o.status==='resolvida'))).filter(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return !q||norm([numeroOS(o),o.numero,o.descricao,o.solicitante,o.prioridade,o.status,v?.placa,v?.marca,v?.modelo,v?.setor,cat(o.categoria)?.nome].join(' ')).includes(q)}).sort((a,b)=>(Date.parse(b.aberta_em||'')||instanteHistorico(b))-(Date.parse(a.aberta_em||'')||instanteHistorico(a))||(b.prioridade==='urgente')-(a.prioridade==='urgente'));
  if(!L.length)return `<p class="mu">${all.length?'Nenhuma OS encontrada com esses filtros.':'Nenhuma ordem de serviço cadastrada.'}</p>`;
- return L.map((o,k)=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id),ab=o.status!=='resolvida',ps=psOf(o),done=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length;return `<article class="vehicle-card os-list-card ${ab?'os-open':'os-done'}" data-a="osDetalhe" data-p="${o.id}" style="--i:${Math.min(k,8)}">
- <span class="vehicle-plate">${plate(v?.placa||'—')}</span><span class="vehicle-main"><small class="os-card-number" style="display:block;font-size:11px;font-weight:600;letter-spacing:.04em;opacity:.62;margin-bottom:3px">${numeroOS(o)}</small><strong>${esc(v?.marca||'')} <b>${esc(v?.modelo||'')}</b></strong><span class="vehicle-meta os-card-summary"><span><b>${scan(resumoProblemas(o)).h}</b></span><span class="mu">${ps.length} problema(s) · ${done}/${ps.length} concluído(s) · ${esc(leitura(o.km,o.hs)||'Leituras não informadas')}</span><small class="os-card-time">Aberta em ${esc(dataHoraEvento(o.aberta_em,o.data))}</small></span></span>
- <span class="vehicle-side"><em class="bd b-${ab?(o.prioridade==='urgente'?'er':'wn'):'ok'}">${o.status==='resolvida'?'Resolvida':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':o.prioridade==='urgente'?'Urgente':'Aberta'}</em>${osTags(o)}</span>
- <span class="os-list-actions">${podeEditarOS(o)?`<button class="btn sm" data-a="editarOS" data-p="${o.id}">Editar</button>`:''}${ab?`<button class="btn sm pri" data-a="osDetalhe" data-p="${o.id}">Acompanhar</button>`:(podeEditarOS(o)||P.admin)?`<button class="btn sm" `:''}${P.admin?`<button class="btn sm dg" data-a="excluirOS" data-p="${o.id}">Excluir</button>`:''}</span></article>`}).join('')}
+ return L.map((o,k)=>{
+  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ab=o.status!=='resolvida',ps=psOf(o);
+  const done=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length;
+  const total=ps.length,pct=total?Math.round(done/total*100):0;
+  const status=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcial':o.status==='em_andamento'?'Em andamento':o.prioridade==='urgente'?'Urgente':'Aberta';
+  return `<article class="os-list-card-v2 ${ab?'is-open':'is-done'}" data-a="osDetalhe" data-p="${o.id}" style="--i:${Math.min(k,8)}" tabindex="0" role="button" aria-label="Abrir ${numeroOS(o)}">
+   <div class="os-v2-top"><span class="os-v2-number">${numeroOS(o)}</span><span class="os-v2-status ${o.prioridade==='urgente'&&ab?'is-urgent':o.status==='resolvida'?'is-complete':'is-normal'}">${status}</span></div>
+   <div class="os-v2-vehicle"><span class="os-v2-plate">${plate(v?.placa||'—')}</span><div class="os-v2-vehicle-name"><strong>${esc([v?.marca,v?.modelo].filter(Boolean).join(' ')||'Veículo não identificado')}</strong><small>${esc(v?.setor||'')}</small></div></div>
+   <div class="os-v2-progress"><div class="os-v2-progress-label"><span>${total} problema(s)</span><b>${done} de ${total} concluído(s)</b></div><div class="os-v2-progress-track"><i style="width:${pct}%"></i></div></div>
+   <div class="os-v2-footer"><span>Aberta em ${esc(dataHoraEvento(o.aberta_em,o.data))}</span><span class="os-v2-open-hint">Abrir OS <b>→</b></span></div>
+   <div class="os-v2-actions">${podeEditarOS(o)?`<button class="btn sm" data-a="editarOS" data-p="${o.id}">Editar</button>`:''}${P.admin?`<button class="btn sm dg" data-a="excluirOS" data-p="${o.id}">Excluir</button>`:''}</div>
+  </article>`;
+ }).join('')}
 function osLista(){
  const all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id)),nAb=all.filter(o=>o.status!=='resolvida').length,nRe=all.length-nAb;
  return `<div class="bar"><input id="q" type="search" placeholder="Pesquisar por nº da OS, placa, veículo ou problema…" value="${esc(view.q)}" aria-label="Buscar ordem de serviço" autocomplete="off"><button class="btn pri" data-a="novaOS">Abrir OS</button></div>
