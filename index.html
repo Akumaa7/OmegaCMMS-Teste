@@ -523,6 +523,23 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .status-legend{display:flex;gap:7px 16px;align-items:center;flex-wrap:wrap;margin:-3px 0 12px;color:var(--mu);font-size:11px}
 .status-legend>span{display:inline-flex;align-items:center;gap:6px}
 .problem-card-head>.status-dot{margin-left:auto}
+
+/* Na impressão, todos os níveis de sanfona ficam expandidos sem alterar a tela normal */
+@media print{
+ body.printing-os details,
+ body.printing-os details[open]{display:block!important}
+ body.printing-os details>summary{display:none!important}
+ body.printing-os details> :not(summary){display:block!important;visibility:visible!important}
+ body.printing-os .os-page-accordion-body,
+ body.printing-os .problem-subcontent,
+ body.printing-os .revision-inline-body{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
+ body.printing-os .problem-card,
+ body.printing-os .execution-inline,
+ body.printing-os .revision-inline,
+ body.printing-os .os-page-section{break-inside:avoid-page}
+ body.printing-os .problem-subaccordion,
+ body.printing-os .revision-inline{overflow:visible!important}
+}
 </style>
 </head>
 <body>
@@ -1180,7 +1197,17 @@ function textoRelatorioOS(o){
  const total=revs.reduce((n,r)=>n+(Number(r.custo)||0),0);linhas.push('','CUSTO TOTAL REGISTRADO: '+fm(total));return linhas.join('\n');
 }
 async function copiarRelatorioOS(id){const o=S.ordens_servico.find(x=>x.id===id);if(!o)return;const t=textoRelatorioOS(o);try{await navigator.clipboard.writeText(t);toast('Relatório copiado. Agora é só colar no WhatsApp.')}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();toast(ok?'Relatório copiado. Agora é só colar no WhatsApp.':'Não foi possível copiar neste navegador.')} }
-function imprimirOS(){document.body.classList.add('printing-os');const done=()=>document.body.classList.remove('printing-os');addEventListener('afterprint',done,{once:true});setTimeout(()=>{window.print();setTimeout(done,1200)},60)}
+function imprimirOS(){
+ const page=document.querySelector('.os-page');if(!page)return;
+ const accordions=[...page.querySelectorAll('details')],previous=accordions.map(d=>d.open);
+ const restore=()=>{accordions.forEach((d,i)=>d.open=previous[i]);document.body.classList.remove('printing-os');window.removeEventListener('afterprint',restore)};
+ accordions.forEach(d=>{d.open=true});
+ document.body.classList.add('printing-os');
+ window.addEventListener('afterprint',restore,{once:true});
+ setTimeout(()=>{window.print();},120);
+ // Fallback for mobile browsers that omit afterprint; keep all sections open while the print preview is active.
+ setTimeout(()=>{if(document.body.classList.contains('printing-os'))restore()},60000);
+}
 function osDetalhePagina(){
  const o=S.ordens_servico.find(x=>x.id===view.osDetailId);
  if(!o){view.osDetailId=null;return '<p class="mu">Esta ordem de serviço não está disponível no cache atual.</p><button class="btn" data-a="osVoltar">Voltar</button>'}
