@@ -1,3 +1,4 @@
+-- Número sequencial permanente para identificação e busca das ordens de serviço.
 CREATE SEQUENCE IF NOT EXISTS public.ordens_servico_numero_seq;
 ALTER TABLE public.ordens_servico ADD COLUMN IF NOT EXISTS numero bigint;
 WITH numeradas AS (
