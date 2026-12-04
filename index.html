@@ -620,7 +620,7 @@ const fh=n=>n===''||n==null?'—':Number(n).toLocaleString('pt-BR',{minimumFract
 const leitura=(km,hs)=>[km!=null?fk(km):'',hs!=null?fh(hs):''].filter(Boolean).join(' · ');
 const fm=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),flat=s=>norm(s).replace(/[^a-z0-9]/g,'');
-let S,P={user:null,mec:false},view={tab:'vei',id:null,q:''},online=false,busy=false,pend=null,sb=null,lerr='',stage=[],prep=0,gen=0,pendUrls={},nosess=false;
+let S,P={user:null,mec:false},view={tab:'vei',id:null,q:'',pnCat:null,pnVei:null},online=false,busy=false,pend=null,sb=null,lerr='',stage=[],prep=0,gen=0,pendUrls={},nosess=false;
 let pieceDrafts={};
 try{if(window.supabase&&SUPABASE_URL)sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){}
 if(sb)sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'&&P.user){P={user:null,mec:false,admin:false,username:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app()}});
@@ -877,6 +877,27 @@ function formCat(c){c=c||{};modal(`<form data-f="categoria"><input type="hidden"
  <label>Palavras que identificam (separe por vírgula)<textarea name="pal" rows="3" placeholder="freio, pastilha, disco de freio">${esc(c.palavras||'')}</textarea></label>
  <fieldset><legend>Cor</legend><div class="cg">${PAL.map(p=>`<label class="sw" style="--c:${p}"><input type="radio" name="cor" value="${p}" ${p===(c.cor||PAL.find(x=>!S.categorias.some(k=>k.cor===x))||PAL[0])?'checked':''} aria-label="Cor ${p}"></label>`).join('')}</div></fieldset>
  <p class="err" id="ferr"></p><div class="ac">${c.id?`<button type="button" class="btn dg" data-a="delCat" data-p="${c.id}" style="margin-right:auto">Excluir</button>`:''}<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar categoria</button></div></form>`)}
+function ocorrenciasCategoria(id){
+ const out=[];
+ S.ordens_servico.forEach(o=>{
+  const ps=psOf(o),match=ps.length?ps.filter(p=>(cat(p.categoria)?p.categoria:scan(p.descricao).c[0])===id):catDe(o)===id;
+  if(match&&match.length)out.push({tipo:'os',o,problemas:Array.isArray(match)?match:[]});
+ });
+ S.revisoes.filter(r=>!r.os_id&&catDe(r)===id).forEach(r=>out.push({tipo:'rev',r}));
+ return out.sort((a,b)=>String((b.o||b.r).aberta_em||(b.o||b.r).registrada_em||(b.o||b.r).data||'').localeCompare(String((a.o||a.r).aberta_em||(a.o||a.r).registrada_em||(a.o||a.r).data||'')));
+}
+function painelCategoria(){
+ const c=cat(view.pnCat);if(!c){view.pnCat=null;return painel()}
+ const occ=ocorrenciasCategoria(c.id),ids=[...new Set(occ.map(x=>(x.o||x.r).veiculo_id))],veiculos=ids.map(id=>S.veiculos.find(v=>v.id===id)).filter(Boolean);
+ return `<button class="link" data-a="pnVoltar">← Voltar ao painel</button><h2>${tag(c.id)} Veículos com ocorrência em ${esc(c.nome)}</h2><p class="mu">${veiculos.length} veículo(s) · ${occ.length} registro(s), incluindo OS abertas, em andamento e concluídas e revisões sem OS vinculada</p>
+ <div class="card">${veiculos.length?veiculos.map(v=>{const n=occ.filter(x=>(x.o||x.r).veiculo_id===v.id).length;return `<button class="row" data-a="pnVeiculo" data-p="${v.id}">${plate(v.placa)}<span class="rt"><b>${esc(v.marca)} ${esc(v.modelo)}</b><span>${n} registro(s) nesta categoria</span></span></button>`}).join(''):'<p class="mu">Nenhum veículo encontrado nesta categoria.</p>'}</div>`;
+}
+function painelVeiculo(){
+ const v=S.veiculos.find(x=>x.id===view.pnVei);if(!v){view.pnVei=null;return painelCategoria()}
+ const c=cat(view.pnCat),occ=ocorrenciasCategoria(view.pnCat).filter(x=>(x.o||x.r).veiculo_id===v.id);
+ return `<button class="link" data-a="pnVoltarVeiculos">← Voltar aos veículos de ${esc(c?.nome||'categoria')}</button><div class="vehicle-identity" style="margin:10px 0"><div class="vehicle-plate">${plate(v.placa)}</div><div><h2 style="margin:0">${esc(v.marca)} ${esc(v.modelo)}</h2><p class="mu" style="margin:2px 0">${esc(v.ano||'')} · ${esc(v.setor||'')}</p></div></div><h3>${esc(c?.nome||'Categoria')} · histórico do veículo</h3><p class="mu">Toque em qualquer registro para abrir diretamente a OS ou revisão.</p>
+ <div class="card">${occ.length?occ.map(x=>{if(x.tipo==='os'){const o=x.o,st=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':'Aberta';return `<button class="row" data-a="osDetalhe" data-p="${o.id}"><span class="rt"><b>${numeroOS(o)} · ${st}</b><span>${esc(dataHoraEvento(o.aberta_em,o.data))} · ${x.problemas.length} problema(s) nesta categoria</span></span><span>›</span></button>`}const r=x.r;return `<button class="row" data-a="rv" data-p="${r.id}"><span class="rt"><b>Revisão · ${tipoNome(r.tipo)}</b><span>${esc(fd(r.data))} · ${esc((r.descricao||'').slice(0,100))}</span></span><span>›</span></button>`}).join(''):'<p class="mu">Nenhum registro encontrado.</p>'}</div>`;
+}
 function painel(){
  const E=evs(),n=new Map;E.forEach(e=>n.set(e.c,(n.get(e.c)||0)+1));
  const top=[...n].sort((a,b)=>b[1]-a[1]),mx=top.length?top[0][1]:1,vs=S.veiculos.map(v=>({v,p:vProb(v.id,E)})).filter(x=>x.p.length).sort((a,b)=>b.p[0].n-a.p[0].n),
@@ -885,7 +906,7 @@ function painel(){
  const md=[...M].map(([k,m])=>{const b=[...m.c].sort((a,b)=>b[1]-a[1])[0];return b&&b[1]>=2?{k,c:b[0],n:b[1],t:m.t}:null}).filter(Boolean).sort((a,b)=>b.n-a.n);
  return`<h2 style="margin-bottom:4px">Painel de reincidências</h2><p class="mu" style="margin:0 0 8px">Últimos 12 meses: serviços corretivos e OS abertas. Conta como retorno o que volta em até ${RET_DIAS} dias ou ${RET_KM.toLocaleString('pt-BR')} km do conserto.</p>
  <p class="hs"><span><b>${vs.length}</b> ${vs.length===1?'veículo reincidente':'veículos reincidentes'}</span><span><b>${lk}</b> ${lk===1?'retorno confirmado':'retornos confirmados'} nos fluxos</span></p>
- <div class="card"><h2>Problemas por categoria</h2>${top.length?top.map(([c,k])=>`<div class="br"><span>${tag(c)}</span><div class="bt"><i style="width:${k/mx*100}%;background:${esc(cor(c))}"></i></div><b>${k}</b></div>`).join(''):'<p class="mu">Nenhum problema categorizado ainda.</p>'}</div>
+ <div class="card"><h2>Problemas por categoria</h2><p class="mu">Selecione uma categoria para ver os veículos e abrir cada OS ou revisão.</p>${S.categorias.map(c=>{const occ=ocorrenciasCategoria(c.id),vids=new Set(occ.map(x=>(x.o||x.r).veiculo_id));return `<button class="row" data-a="pnCategoria" data-p="${c.id}"><span class="rt"><b>${tag(c.id)}</b><span>${vids.size} veículo(s) · ${occ.length} registro(s) em todo o histórico</span></span><span>Ver veículos ›</span></button>`}).join('')||'<p class="mu">Nenhuma categoria cadastrada.</p>'}</div>
  <div class="card"><h2>Veículos que mais voltam</h2>${vs.length?vs.map(({v,p})=>`<button class="row ${p[0].n>=3?'venc':'prox'}" data-a="verVei" data-p="${v.id}">${plate(v.placa)}<span class="rt"><b>${esc(v.marca)} ${esc(v.modelo)}</b><span>${p.map(x=>`${tag(x.c)} ${x.n}x`).join(' ')}</span></span></button>`).join(''):'<p class="mu" style="margin:8px 0 0">Nenhum veículo com a mesma categoria 2 vezes ou mais.</p>'}</div>
  <div class="card"><h2>Padrão por modelo</h2>${md.length?md.map(x=>`<p style="margin:8px 0">${tag(x.c)} <b>${esc(x.k)}</b>: ${x.n} de ${x.t} veículos tiveram. Pode ser defeito do modelo ou peça ruim.</p>`).join(''):'<p class="mu" style="margin:8px 0 0">Nenhum modelo com o mesmo problema em 2 ou mais veículos.</p>'}</div>
  <div class="card"><div class="hd" style="justify-content:space-between"><h2>Categorias</h2><button class="btn sm pri" data-a="novaCat">Nova categoria</button></div><p class="mu" style="margin:4px 0 8px">As palavras de cada categoria são marcadas nos textos das OS e revisões.</p>${S.categorias.map(c=>`<div class="hd" style="margin:8px 0;flex-wrap:nowrap">${tag(c.id)}<span class="mu" style="flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.palavras)}</span><button class="btn sm" data-a="editCat" data-p="${c.id}">Editar</button></div>`).join('')}</div>`}
@@ -911,6 +932,7 @@ const X={
  delCatOk:id=>{del('categorias',id);D.close();renderMain(true);toast('Categoria excluída')},
  instalar:async()=>{if(!ip)return;const e=ip;ip=null;const b=$('#ins');if(b)b.hidden=true;e.prompt();await e.userChoice.catch(()=>{})},
  verVei:id=>{if(!view.id)history.pushState({omegaVehicle:true},'','#veiculo');view.tab='vei';view.id=id;view.h=null;view.ex={};renderMain(true);paintHead();scrollTo(0,0)},
+ pnCategoria:id=>{view.pnCat=id;view.pnVei=null;renderMain(true);scrollTo(0,0)},pnVeiculo:id=>{view.pnVei=id;renderMain(true);scrollTo(0,0)},pnVoltar:()=>{view.pnCat=null;view.pnVei=null;renderMain(true);scrollTo(0,0)},pnVoltarVeiculos:()=>{view.pnVei=null;renderMain(true);scrollTo(0,0)},
  rv:id=>{const r=S.revisoes.find(x=>x.id===id);if(r)detalheRevisao(r)},
  copiarOS:id=>copiarRelatorioOS(id),
  imprimirOS:()=>imprimirOS(),
@@ -1154,7 +1176,7 @@ function restoreAccordions(root){root.querySelectorAll('details[data-accordion-k
 function renderMain(anim){const M=$('#main');if(!M)return;M.className=anim?'in':'';
  if(view.osDetailId){M.innerHTML=osDetalhePagina();restoreAccordions(M);return}
  if(P.role==='motorista'){M.innerHTML=motoristasView();restoreAccordions(M);return}
- M.innerHTML=view.tab==='vei'?(view.id?veiDet():veiLista()):view.tab==='os'?osLista():view.tab==='pn'?painel():view.tab==='usuarios'?usuariosView():equipe();restoreAccordions(M)}
+ M.innerHTML=view.tab==='vei'?(view.id?veiDet():veiLista()):view.tab==='os'?osLista():view.tab==='pn'?(view.pnVei?painelVeiculo():view.pnCat?painelCategoria():painel()):view.tab==='usuarios'?usuariosView():equipe();restoreAccordions(M)}
 addEventListener('popstate',()=>{if(view.osDetailId){voltarDaOS();return}if(view.id){view.id=null;view.ex={};renderMain(true);scrollTo(0,0)}});
 
 function match(v,q){const t=[v.placa,v.chassi,v.marca,v.modelo,v.ano,v.cor,v.setor].join(' ');return norm(t).includes(norm(q))||(flat(q)&&flat(t).includes(flat(q)))}
