@@ -440,6 +440,64 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .os-list-card .os-list-actions{padding-top:10px}
 .os-list-card .os-list-actions .btn{min-height:34px}
 @media(max-width:520px){.os-list-card{padding:12px;border-radius:13px}.os-list-card .os-list-actions{justify-content:flex-start}}
+
+/* OS e execuções: leitura compacta, sanfonas internas e impressão limpa */
+.problem-card{padding:13px;border-radius:14px;background:var(--sf);border:1px solid var(--ln)}
+.problem-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.problem-card-title{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.problem-index{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.problem-description{margin:9px 0 7px;font-weight:600;line-height:1.45}
+.problem-quick-meta{display:flex;gap:7px 14px;flex-wrap:wrap;color:var(--mu);font-size:11px}
+.problem-subaccordion{margin-top:10px;border:1px solid var(--ln);border-radius:11px;overflow:hidden;background:color-mix(in srgb,var(--bg) 38%,var(--sf))}
+.problem-subaccordion>summary{display:flex;align-items:center;gap:9px;padding:10px 12px;cursor:pointer;list-style:none;font-size:12px;font-weight:700}
+.problem-subaccordion>summary::-webkit-details-marker{display:none}
+.problem-subaccordion>summary b{margin-left:auto;color:var(--mu);font-size:11px}
+.problem-subaccordion>summary i{font-style:normal;color:var(--mu);transition:transform .2s}
+.problem-subaccordion[open]>summary i{transform:rotate(180deg)}
+.problem-subcontent{padding:0 11px 11px;border-top:1px solid var(--ln)}
+.execution-inline{padding:11px 0;border-bottom:1px solid var(--ln)}
+.execution-inline:last-child{border-bottom:0}
+.execution-inline-top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.execution-inline-top b{font-size:13px}.execution-inline-top small{font-size:11px;color:var(--mu)}
+.execution-inline p{margin:7px 0;font-size:13px}
+.execution-inline-meta{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--mu)}
+.execution-inline-meta b{color:var(--ink);margin-left:auto}
+.problem-no-execution{font-size:11px;margin:10px 2px 0}
+.problem-actions{margin-top:12px;display:flex;gap:7px;flex-wrap:wrap}
+.os-page-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.os-page-actions .btn{flex:1 1 auto;min-height:40px}
+.os-page-stats{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+.os-page-meta{display:flex;gap:8px 18px;flex-wrap:wrap}
+.os-page-meta span{font-size:12px}
+.os-page-accordion>summary{gap:9px}
+.os-page-acc-main{min-width:0}
+.os-page-acc-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+@media(max-width:560px){
+ .os-page-actions .btn{flex:1 1 calc(50% - 8px);font-size:12px;padding:9px 10px}
+ .problem-card{padding:11px}
+ .problem-quick-meta{display:grid;gap:4px}
+ .os-page-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@page{size:A4;margin:14mm}
+@media print{
+ html,body{background:#fff!important;color:#111!important}
+ body.printing-os *{visibility:hidden!important}
+ body.printing-os .os-page,body.printing-os .os-page *{visibility:visible!important}
+ body.printing-os .os-page{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important;color:#111!important;background:#fff!important}
+ body.printing-os .no-print,body.printing-os .os-page-back,body.printing-os .os-page-actions,body.printing-os .problem-actions{display:none!important}
+ body.printing-os .os-page-hero,body.printing-os .problem-card,body.printing-os .os-page-accordion{background:#fff!important;color:#111!important;box-shadow:none!important;border:1px solid #bbb!important;break-inside:avoid}
+ body.printing-os .os-page-hero{padding:0 0 10px!important}
+ body.printing-os .os-page-section{margin-top:12px!important}
+ body.printing-os .os-page-accordion:not([open])>.os-page-accordion-body,body.printing-os .problem-subaccordion:not([open])>.problem-subcontent{display:block!important}
+ body.printing-os .os-page-accordion>summary,body.printing-os .problem-subaccordion>summary{display:none!important}
+ body.printing-os .os-page-accordion-body,body.printing-os .problem-subcontent{display:block!important}
+ body.printing-os .bd{border:1px solid #999!important;color:#111!important;background:#fff!important}
+ body.printing-os .os-progress-track{background:#ddd!important}
+ body.printing-os .os-progress-track i{background:#555!important}
+ body.printing-os .mu,body.printing-os small{color:#444!important}
+ body.printing-os .gl{break-inside:avoid}
+ body.printing-os .ft img{max-height:120px;object-fit:contain}
+}
 </style>
 </head>
 <body>
