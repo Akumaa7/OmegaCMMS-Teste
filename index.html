@@ -804,6 +804,7 @@ const stag=(h,i)=>h.replace(/^<(\w+)/,`<$1 style="--i:${i}"`);
 /* A identidade do funcionário vem da conta autenticada; o perfil não é escolhido no navegador. */
 function gate(f){if(!P.user)return toast('Entre com sua conta para continuar.');f()}
 
+const RET_DIAS=90,RET_KM=5000,JAN=365; /* retorno: até 90 dias ou 5.000 km depois do conserto. Contagem de reincidência: últimos 12 meses */
 /* ---------- categorias, retornos e reincidências ---------- */
 const JAN=365; /* janela de contagem de reincidência por categoria */
 const CAT0=[[41, "Freios", "#d9480f", "freio, pastilha, disco de freio, lona, tambor, abs, cilindro de roda"], [42, "Suspensão", "#1c7ed6", "suspensão, amortecedor, mola, pivô, bucha, bandeja, estabilizadora, batente, coxim, feixe"], [43, "Motor", "#7048e8", "motor, cabeçote, junta, biela, pistão, turbo, injetor, injeção, correia, fumaça"], [44, "Elétrica", "#e67700", "elétrica, bateria, alternador, partida, fusível, chicote, lâmpada, farol, sensor, módulo, curto"], [45, "Arrefecimento", "#0c8599", "arrefecimento, radiador, termostato, ventoinha, aditivo, superaquecimento"], [46, "Transmissão", "#2f9e44", "transmissão, câmbio, embreagem, diferencial, cardan, semieixo, homocinética"], [47, "Hidráulica", "#c2255c", "hidráulica, hidráulico, direção, retentor, mangueira hidráulica"], [48, "Pneus", "#5f6b7a", "pneu, calibragem, alinhamento, balanceamento, rodízio, estepe, roda"]],cats0=()=>CAT0.map(([n,nome,cor,palavras])=>({id:U(n),nome,cor,palavras}));
