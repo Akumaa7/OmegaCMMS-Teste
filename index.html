@@ -881,7 +881,7 @@ function ocorrenciasCategoria(id){
  const out=[];
  S.ordens_servico.forEach(o=>{
   const ps=psOf(o),match=ps.length?ps.filter(p=>(cat(p.categoria)?p.categoria:scan(p.descricao).c[0])===id):catDe(o)===id;
-  if(match&&match.length)out.push({tipo:'os',o,problemas:Array.isArray(match)?match:[]});
+  if(Array.isArray(match)?match.length>0:match)out.push({tipo:'os',o,problemas:Array.isArray(match)?match:[]});
  });
  S.revisoes.filter(r=>!r.os_id&&catDe(r)===id).forEach(r=>out.push({tipo:'rev',r}));
  return out.sort((a,b)=>String((b.o||b.r).aberta_em||(b.o||b.r).registrada_em||(b.o||b.r).data||'').localeCompare(String((a.o||a.r).aberta_em||(a.o||a.r).registrada_em||(a.o||a.r).data||'')));
