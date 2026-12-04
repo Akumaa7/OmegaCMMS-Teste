@@ -1216,8 +1216,8 @@ function formSolicitacaoPecas(o){
 function textoSolicitacaoPecas(o,selected){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o).filter(p=>selected.includes(p.id));
  const linhas=['SOLICITAÇÃO DE PEÇAS','', 'Veículo: '+[v?.marca,v?.modelo].filter(Boolean).join(' ')+' '+(v?.ano?'('+v.ano+')':''),'Placa: '+(v?.placa||'Não informada')];
- if(v?.setor)linhas.push('CT / Setor: '+v.setor);
- const km=o.km!=null?o.km:info(v||{}).km;linhas.push('KM: '+(km!=null?Number(km).toLocaleString('pt-BR'):'Não informada'));
+ if(v?.setor)linhas.push('CT: '+v.setor);
+ const km=o.km!=null?o.km:info(v||{}).km;linhas.push('KM: '+(km!=null?Number(km).toLocaleString('pt-BR'):'Não informada'),'Tipo: '+tipoNome(o.tipo));
  linhas.push('','PROBLEMAS SELECIONADOS');
  ps.forEach((p,i)=>{linhas.push('',(i+1)+'. '+(cat(p.categoria)?.nome||'Outro')+' · '+tipoNome(p.tipo),p.descricao,'Peças:');(p.pecas_solicitadas||[]).filter(x=>String(x.nome||'').trim()).forEach(x=>linhas.push(String(Math.max(1,Number(x.quantidade)||1)).padStart(2,'0')+'x '+x.nome.trim()));if(p.observacao_solicitacao)linhas.push('Observação: '+p.observacao_solicitacao)});
  return linhas.join('\n');
@@ -1386,7 +1386,7 @@ F.copiarSolicitacaoPecas=async f=>{
 D.addEventListener('close',pClear);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='addP'){const o=S.ordens_servico.find(x=>x.id===b.dataset.p);if(o)formAddProblema(o)}if(b.dataset.a==='addPRow'){const h=$('#p-rows'),k='pnew-'+(++pSeq);pStages[k]=[];h.insertAdjacentHTML('beforeend',pRow(k,h.children.length+1))}if(b.dataset.a==='rmPRow'){const k=b.dataset.p,row=D.querySelector('[data-p-row="'+k+'"]');if(row)row.remove();(pStages[k]||[]).forEach(s=>URL.revokeObjectURL(s.url));delete pStages[k]}if(b.dataset.a==='editarProblema'){const p=S.os_problemas.find(x=>x.id===b.dataset.p);if(p)formEditarProblema(p);return}if(['assumirP','statusP','reabrirP','resolverP'].includes(b.dataset.a)){const p=S.os_problemas.find(x=>x.id===b.dataset.p);if(!p)return;if(b.dataset.a==='statusP'&&b.dataset.status==='aguardando_peca'){formEditarProblema({...p,status:'aguardando_peca'});return;}if(b.dataset.a==='resolverP'){const o=S.ordens_servico.find(x=>x.id===p.os_id);if(o)formRev(o.veiculo_id,o,p);return}if(b.dataset.a==='reabrirP')return toast('Problemas concluídos não são reabertos. Abra uma nova OS para registrar o retorno.');const patch=b.dataset.a==='assumirP'?{status:'em_andamento',atribuido_mecanico_id:S.me||null}:{status:b.dataset.status,atribuido_mecanico_id:p.atribuido_mecanico_id||S.me||null};put('os_problemas',{...p,...patch});pRecalc(p.os_id);renderMain(false)}});
 F.editarProblema=async f=>{
- const p=S.os_problemas.find(x=>x.id===f.id.value);if(!p)return;
+ const p=S.os_problemas.find(x=>x.id===f.elements.id.value);if(!p)return;
  const descricao=f.descricao.value.trim();if(!descricao)return $('#ferr').textContent='Descreva o problema.';
  const status=f.status.value,aguarda=status==='aguardando_peca',peca=f.peca.value.trim();if(['resolvido','nao_executado'].includes(p.status)&&status!==p.status)return $('#ferr').textContent='Problemas encerrados não podem ser reabertos por edição. Registre um novo problema na OS.';
  if(aguarda&&!peca)return $('#ferr').textContent='Informe qual peça está aguardando.';
