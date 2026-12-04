@@ -1216,7 +1216,7 @@ function formSolicitacaoPecas(o){
 function textoSolicitacaoPecas(o,selected){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o).filter(p=>selected.includes(p.id));
  const linhas=['SOLICITAÇÃO DE PEÇAS','', 'Veículo: '+[v?.marca,v?.modelo].filter(Boolean).join(' ')+' '+(v?.ano?'('+v.ano+')':''),'Placa: '+(v?.placa||'Não informada')];
- if(v?.setor)linhas.push('CT / Identificação: '+v.setor);
+ if(v?.setor)linhas.push('CT / Setor: '+v.setor);
  const km=o.km!=null?o.km:info(v||{}).km;linhas.push('KM: '+(km!=null?Number(km).toLocaleString('pt-BR'):'Não informada'));
  linhas.push('','PROBLEMAS SELECIONADOS');
  ps.forEach((p,i)=>{linhas.push('',(i+1)+'. '+(cat(p.categoria)?.nome||'Outro')+' · '+tipoNome(p.tipo),p.descricao,'Peças:');(p.pecas_solicitadas||[]).filter(x=>String(x.nome||'').trim()).forEach(x=>linhas.push(String(Math.max(1,Number(x.quantidade)||1)).padStart(2,'0')+'x '+x.nome.trim()));if(p.observacao_solicitacao)linhas.push('Observação: '+p.observacao_solicitacao)});
