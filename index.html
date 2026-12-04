@@ -1203,7 +1203,7 @@ function detalheOS(o){
 function textoRelatorioOS(o){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o),revs=S.revisoes.filter(r=>r.os_id===o.id);
  const st=o.status==='resolvida'?'CONCLUÍDA':o.status==='parcialmente_concluida'?'PARCIALMENTE CONCLUÍDA':o.status==='em_andamento'?'EM ANDAMENTO':'ABERTA';
- const linhas=['OMEGA CMMS · ORDEM DE SERVIÇO', 'Número: '+numeroOS(o), 'Veículo: +[v?.marca,v?.modelo].filter(Boolean).join(' ')+' · Placa: '+(v?.placa||'—'), 'Status: '+st, 'Abertura: '+dataHoraEvento(o.aberta_em,o.data), 'Solicitante: '+(o.solicitante||'Não informado'), 'Quilometragem: '+(leitura(o.km,o.hs)||'Não informada'), 'Prioridade: '+(o.prioridade==='urgente'?'Urgente':'Normal'), '', 'PROBLEMAS E EXECUÇÕES'];
+ const linhas=['OMEGA CMMS · ORDEM DE SERVIÇO', 'Número: '+numeroOS(o), 'Veículo: '+[v?.marca,v?.modelo].filter(Boolean).join(' ')+' · Placa: '+(v?.placa||'—'), 'Status: '+st, 'Abertura: '+dataHoraEvento(o.aberta_em,o.data), 'Solicitante: '+(o.solicitante||'Não informado'), 'Quilometragem: '+(leitura(o.km,o.hs)||'Não informada'), 'Prioridade: '+(o.prioridade==='urgente'?'Urgente':'Normal'), '', 'PROBLEMAS E EXECUÇÕES'];
  ps.forEach((p,i)=>{linhas.push('',(i+1)+'. '+(cat(p.categoria)?.nome||'Outro'),'Situação: '+pName(p.status),p.descricao,'Responsável: '+(S.mecanicos.find(m=>m.id===p.atribuido_mecanico_id)?.nome||'Não atribuído')); const cs=(S.os_problema_comentarios||[]).filter(c=>c.problema_id===p.id).sort((a,b)=>String(a.criado_em).localeCompare(String(b.criado_em)));cs.forEach(c=>linhas.push('Comentário ('+(c.autor_nome||'Equipe')+' · '+dataHoraEvento(c.criado_em)+'): '+c.conteudo));const rr=revs.filter(r=>r.problema_id===p.id);if(rr.length)rr.forEach(r=>{linhas.push('Execução: '+(r.descricao||'Não informada'),'Data: '+dataHoraEvento(r.registrada_em,r.data),'Responsável: '+(r.mecanico_nome||'Não informado'),'Peças: '+(r.pecas||'Não informadas'),'Custo: '+(Number(r.custo)>0?fm(r.custo):'Não informado'));if(r.causa_raiz)linhas.push('Causa raiz: '+r.causa_raiz)});else linhas.push('Execução: ainda não registrada')});
  const total=revs.reduce((n,r)=>n+(Number(r.custo)||0),0);linhas.push('','CUSTO TOTAL REGISTRADO: '+fm(total));return linhas.join('\n');
 }
@@ -1215,7 +1215,7 @@ function formSolicitacaoPecas(o){
 }
 function textoSolicitacaoPecas(o,selected){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o).filter(p=>selected.includes(p.id));
- const linhas=['SOLICITAÇÃO DE PEÇAS','Número: '+numeroOS(o),'','Veículo: +[v?.marca,v?.modelo].filter(Boolean).join(' ')+' '+(v?.ano?'('+v.ano+')':''),'Placa: '+(v?.placa||'Não informada')];
+ const linhas=['SOLICITAÇÃO DE PEÇAS','Número: '+numeroOS(o),'','Veículo: '+[v?.marca,v?.modelo].filter(Boolean).join(' ')+' '+(v?.ano?'('+v.ano+')':''),'Placa: '+(v?.placa||'Não informada')];
  if(v?.setor)linhas.push('CT: '+v.setor);
  const km=o.km!=null?o.km:info(v||{}).km;linhas.push('KM: '+(km!=null?Number(km).toLocaleString('pt-BR'):'Não informada'),'Tipo: '+tipoNome(o.tipo));
  linhas.push('','PROBLEMAS SELECIONADOS');
