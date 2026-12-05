@@ -1442,7 +1442,7 @@ function motoristaVeiculo(){
  <div class="hd vehicle-history-heading"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${rev.length} registros</p></div></div>
  ${rev.length?rev.map(r=>`<article class="card"><div class="hd" style="justify-content:space-between"><em class="bd b-${tipoClasse(r.tipo)}">${tipoNome(r.tipo)}</em><b>${dataHoraEvento(r.registrada_em,r.data)}</b></div><p class="mu">${esc(leitura(r.km,r.hs)||'Leituras não informadas')}</p><p>${scan(textoCorrecao(r,r.os_id&&S.ordens_servico.find(o=>o.id===r.os_id))).h}</p>${r.pecas?`<p class="mu">Peças e materiais: ${esc(r.pecas)}</p>`:''}${r.prox_km!=null||r.prox_hs!=null||r.prox_data?`<p class="mu">Próxima revisão: ${r.prox_km!=null?'KM '+fk(r.prox_km):''} ${r.prox_hs!=null?'HS '+fh(r.prox_hs):''} ${r.prox_data?'· '+fd(r.prox_data):''}</p>`:''}</article>`).join(''):'<p class="mu">Nenhuma revisão cadastrada para este veículo.</p>'}`
 }
-function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, modelo, marca ou setor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
+function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Placa, modelo, marca ou setor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
 function motoristasView(){return view.id?motoristaVeiculo():motoristasLista()}
 const accordionOpen=new Set();
 document.addEventListener('toggle',e=>{const d=e.target;if(d instanceof HTMLDetailsElement&&d.dataset.accordionKey){if(d.open)accordionOpen.add(d.dataset.accordionKey);else accordionOpen.delete(d.dataset.accordionKey)}},true);
@@ -1466,7 +1466,7 @@ function veiRows(anim){
 }
 function veiLista(){
  const venc=S.veiculos.filter(v=>info(v).st==='venc').length;
- return`<div class="bar"><input id="q" type="search" placeholder="Pesquisar por placa, chassi, marca, modelo ou cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"><button class="btn pri" data-a="novoVei">Novo veículo</button></div>
+ return`<div class="bar"><input id="q" type="search" placeholder="Placa, chassi, marca, modelo ou cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"><button class="btn pri" data-a="novoVei">Novo veículo</button></div>
  <p class="mu" style="margin:0 0 12px;--i:1">${S.veiculos.length} veículos, ${venc} com revisão vencida, ${S.veiculos.filter(v=>osAb(v.id).length).length} com OS aberta</p><div id="lista">${veiRows(true)}</div>`}
 /* histórico: resumo, filtros, páginas de 10 e itens recolhidos (as fotos só entram quando o item abre) */
 function instanteHistorico(r){const t=r&&r.registrada_em?Date.parse(r.registrada_em):NaN;if(Number.isFinite(t))return t;const d=String(r&&r.data||'');const n=Date.parse(d.slice(0,10)+'T00:00:00');return Number.isFinite(n)?n:0}
