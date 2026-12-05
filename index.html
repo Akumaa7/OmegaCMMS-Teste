@@ -800,6 +800,31 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 #hl .revision-inline .history-description,#hl .revision-inline .history-foot{text-align:left;align-self:stretch}
 
 .service-editor{border:1px solid var(--ln);border-radius:12px;padding:12px;margin:8px 0 14px;background:var(--sf)}.service-editor-title{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}.service-editor-title b{font-size:15px}.service-editor-title small{font-size:12px;color:var(--mu)}.service-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}.service-chips:empty{display:none}.service-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:7px 9px;border-radius:9px;background:var(--bg);border:1px solid var(--ln);font-size:14px}.service-chip>span{overflow-wrap:anywhere}.service-chip button{border:0;background:transparent;color:var(--mu);font-size:19px;line-height:1;padding:0 1px;cursor:pointer}.service-add-row{display:flex;gap:7px;align-items:center}.service-add-row input{min-width:0;flex:1;border:1px solid var(--ln);border-radius:9px;padding:10px 11px;background:var(--bg)}.service-value{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;border:0!important;left:-10000px!important}.service-output{margin:8px 0;padding-left:21px}.service-output li{padding:2px 0}.service-print{margin:7px 0}.service-print .service-output{margin:5px 0 5px 3px}.execution-inline .service-output{margin-top:7px}
+/* Cartão visual de ocorrência inspirado na referência enviada */
+.problem-card-visual{padding:17px!important;border-radius:16px;background:var(--sf);border:1px solid var(--ln);margin:10px 0 14px;box-shadow:0 3px 14px #00000008}
+.problem-visual-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px 12px}
+.problem-visual-head>b{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.problem-visual-head>.cat{margin:0;white-space:nowrap}
+.problem-visual-head>.bd{white-space:nowrap}
+.problem-visual-meta{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;margin:12px 0 22px;color:var(--mu);font-size:13px}
+.problem-section-label{color:var(--mu);font-size:13px;margin:15px 0 7px}
+.problem-execution-list{display:grid;gap:5px}
+.problem-execution-entry{padding:0!important;border:0!important}
+.problem-service-checklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.problem-service-checklist li{display:flex;align-items:flex-start;gap:9px;font-size:15px;line-height:1.4}
+.problem-service-checklist li>span{color:var(--ok);font-weight:800;font-size:18px;line-height:1.1}
+.problem-execution-date{display:block;color:var(--mu);margin:2px 0 6px}
+.problem-parts-chips{display:flex;gap:7px;flex-wrap:wrap}
+.problem-parts-chips>span{display:inline-flex;align-items:center;border-radius:999px;padding:6px 12px;background:var(--bg);border:1px solid var(--ln);font-size:13px}
+.problem-attachments .gl{display:flex;gap:8px;flex-wrap:wrap}
+.problem-attachments .ft{width:82px;height:82px;flex:none;border:1px solid var(--ln);border-radius:11px;overflow:hidden;background:var(--bg)}
+.problem-attachments .ft img{width:100%;height:100%;object-fit:cover}
+.problem-card-visual .problem-comments{margin-top:14px}
+.problem-card-visual .problem-actions{align-items:center;border-top:1px solid var(--ln);padding-top:13px;margin-top:15px}
+.problem-edit-execution{flex:1;justify-content:center;min-height:42px}
+.problem-overflow>summary{width:46px;height:42px;display:grid;place-items:center;padding:0;font-size:17px;letter-spacing:1px}
+.problem-overflow .problem-action-menu-list{bottom:calc(100% + 7px)}
+@media(max-width:560px){.problem-card-visual{padding:14px!important}.problem-visual-head{grid-template-columns:auto minmax(0,1fr);gap:8px}.problem-visual-head>.bd{grid-column:2;justify-self:start}.problem-visual-head>b{font-size:16px}.problem-visual-meta{gap:6px 11px;margin:10px 0 19px;font-size:12px}.problem-attachments .ft{width:76px;height:76px}}
 </style>
 </head>
 <body>
@@ -1666,31 +1691,7 @@ async function imprimirOS(){
  const allPhotos=fotosDe(a=>a.os_id===o.id&&!used.has(a.id));
  const css='@page{size:A4;margin:14mm 13mm 16mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#20242a;font:10pt/1.45 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{max-width:190mm;margin:0 auto;padding:0 0 12mm}.topline{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #20242a;padding:0 0 9px;margin-bottom:14px}.brand{font-size:13pt;font-weight:800;letter-spacing:.08em}.doc-type{font-size:8pt;color:#59616b;text-transform:uppercase;letter-spacing:.12em}.hero{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:12px}h1{font-size:22pt;line-height:1.1;margin:0 0 5px}.plate{font-size:12pt;font-weight:800;border:1px solid #aeb4bc;border-radius:5px;padding:7px 10px;white-space:nowrap}.status{display:inline-block;border:1px solid #b9c0c8;border-radius:4px;padding:3px 7px;font-size:8pt;white-space:nowrap}.vehicle-sub{font-size:9pt;color:#525b66;margin:0}.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:1px solid #d8dce1;border-radius:6px;padding:10px;margin:12px 0 17px}.meta span,.facts span{display:flex;flex-direction:column;min-width:0}.meta small,.facts small{font-size:7.5pt;color:#68717c;text-transform:uppercase;letter-spacing:.04em}.meta b,.facts b{font-size:9pt;overflow-wrap:anywhere}.section-title{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #333;padding-bottom:5px;margin:17px 0 9px}.section-title h2{font-size:13pt;margin:0}.section-title span{font-size:8pt;color:#5d6670}.problem{border:1px solid #cbd0d6;border-radius:7px;padding:11px;margin:0 0 10px;break-inside:auto}.problem-head{display:grid;grid-template-columns:27px 1fr auto;gap:8px;align-items:start;margin-bottom:8px}.index{font-size:9pt;font-weight:800;color:#59616b;padding-top:2px}.problem-head small{font-size:7.5pt;color:#65707b;text-transform:uppercase;letter-spacing:.06em}.problem-head h2{font-size:11pt;line-height:1.3;margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.facts{display:flex;gap:15px 24px;flex-wrap:wrap;border-top:1px solid #e2e5e9;padding-top:7px;margin-top:7px}.subhead{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#515b66;margin:10px 0 6px}.execution{border-left:3px solid #aeb7c1;padding:5px 0 5px 10px;margin:8px 0;break-inside:avoid}.execution-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.execution-head b{font-size:9pt}.execution p,.comment p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}time{font-size:7.5pt;color:#68717c;white-space:nowrap}.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:7px 0}.photo{margin:0;min-width:0;break-inside:avoid}.photo img{display:block;width:100%;height:42mm;object-fit:contain;border:1px solid #d8dce1;border-radius:4px;background:#f5f6f7}figcaption{font-size:7pt;color:#5d6670;margin-top:3px;overflow-wrap:anywhere}.comments{margin-top:9px}.comments h4{font-size:8pt;text-transform:uppercase;margin:0 0 5px;color:#515b66}.comment{border-top:1px solid #e4e7ea;padding:5px 0;break-inside:avoid}.comment b{font-size:8pt}.comment time{margin-left:7px}.muted{font-size:8pt;color:#626b75;margin:6px 0}.closing{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:2px solid #333;padding-top:9px;margin-top:15px;break-inside:avoid}.closing b{font-size:12pt}.footer{position:fixed;bottom:-10mm;left:0;right:0;border-top:1px solid #d5d9de;padding-top:4px;font-size:7pt;color:#737b84;display:flex;justify-content:space-between}@media screen{body{padding:12mm;box-shadow:0 0 18px #0002}.footer{position:static;margin-top:18px}}@media print{.execution,.comment,.photo,.facts{break-inside:avoid}}';
  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(numeroOS(o))+' · Relatório de serviço</title><style>'+css+'
-/* Cartão visual de ocorrência inspirado na referência enviada */
-.problem-card-visual{padding:17px!important;border-radius:16px;background:var(--sf);border:1px solid var(--ln);margin:10px 0 14px;box-shadow:0 3px 14px #00000008}
-.problem-visual-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px 12px}
-.problem-visual-head>b{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
-.problem-visual-head>.cat{margin:0;white-space:nowrap}
-.problem-visual-head>.bd{white-space:nowrap}
-.problem-visual-meta{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;margin:12px 0 22px;color:var(--mu);font-size:13px}
-.problem-section-label{color:var(--mu);font-size:13px;margin:15px 0 7px}
-.problem-execution-list{display:grid;gap:5px}
-.problem-execution-entry{padding:0!important;border:0!important}
-.problem-service-checklist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.problem-service-checklist li{display:flex;align-items:flex-start;gap:9px;font-size:15px;line-height:1.4}
-.problem-service-checklist li>span{color:var(--ok);font-weight:800;font-size:18px;line-height:1.1}
-.problem-execution-date{display:block;color:var(--mu);margin:2px 0 6px}
-.problem-parts-chips{display:flex;gap:7px;flex-wrap:wrap}
-.problem-parts-chips>span{display:inline-flex;align-items:center;border-radius:999px;padding:6px 12px;background:var(--bg);border:1px solid var(--ln);font-size:13px}
-.problem-attachments .gl{display:flex;gap:8px;flex-wrap:wrap}
-.problem-attachments .ft{width:82px;height:82px;flex:none;border:1px solid var(--ln);border-radius:11px;overflow:hidden;background:var(--bg)}
-.problem-attachments .ft img{width:100%;height:100%;object-fit:cover}
-.problem-card-visual .problem-comments{margin-top:14px}
-.problem-card-visual .problem-actions{align-items:center;border-top:1px solid var(--ln);padding-top:13px;margin-top:15px}
-.problem-edit-execution{flex:1;justify-content:center;min-height:42px}
-.problem-overflow>summary{width:46px;height:42px;display:grid;place-items:center;padding:0;font-size:17px;letter-spacing:1px}
-.problem-overflow .problem-action-menu-list{bottom:calc(100% + 7px)}
-@media(max-width:560px){.problem-card-visual{padding:14px!important}.problem-visual-head{grid-template-columns:auto minmax(0,1fr);gap:8px}.problem-visual-head>.bd{grid-column:2;justify-self:start}.problem-visual-head>b{font-size:16px}.problem-visual-meta{gap:6px 11px;margin:10px 0 19px;font-size:12px}.problem-attachments .ft{width:76px;height:76px}}
+
 </style></head><body>'+
  '<header class="topline"><b class="brand">OMEGA <span style="font-weight:400">CMMS</span></b><span class="doc-type">Relatório de ordem de serviço</span></header>'+
  '<div class="hero"><div><h1>'+esc(numeroOS(o))+'</h1><p class="vehicle-sub">'+esc([v?.marca,v?.modelo,v?.ano].filter(Boolean).join(' · ')||'Veículo não identificado')+'</p></div><div style="text-align:right"><span class="status">'+status+'</span><p class="vehicle-sub" style="margin-top:6px">'+(o.prioridade==='urgente'?'PRIORIDADE URGENTE':'PRIORIDADE NORMAL')+'</p></div>'+(v?.placa?'<div class="plate">'+esc(v.placa)+'</div>':'')+'</div>'+
