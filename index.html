@@ -623,15 +623,15 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .sk-wrap{display:grid;gap:10px}.sk-card{border:1px solid var(--ln);background:var(--sf);border-radius:12px;padding:14px;display:grid;gap:10px}.sk-line{height:11px;border-radius:8px;background:linear-gradient(90deg,var(--bg) 25%,var(--ln) 45%,var(--bg) 65%);background-size:220% 100%;animation:sk-shimmer 1.25s ease-in-out infinite}.sk-line.short{width:34%}.sk-line.mid{width:62%}.sk-line.long{width:88%}.sk-line.title{height:17px;width:48%}@keyframes sk-shimmer{to{background-position:-220% 0}}
 .os-board-shell{--os-accent:#d97706;padding-top:0;transition:--os-accent .32s ease}
 .os-status-tabs{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 0;padding:3px 0 9px;min-height:38px;border-bottom:2px solid var(--os-accent);transition:border-color .32s ease}
-.os-status-tab{--tab-color:#888;display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 30px;width:30px;height:30px;min-width:30px;padding:0;border:0;border-radius:0;background:transparent;color:var(--tab-color);cursor:pointer;overflow:hidden;white-space:nowrap;transition:flex-basis .34s cubic-bezier(.2,.8,.2,1),width .34s,padding .34s,color .25s}
+.os-status-tab{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 30px;width:30px;height:30px;min-width:30px;padding:0;border:0;border-radius:0;background:transparent;color:inherit;cursor:pointer;overflow:hidden;white-space:nowrap;transition:flex-basis .34s cubic-bezier(.2,.8,.2,1),width .34s,padding .34s}
 .os-status-tab i{display:none}
 .os-status-tab span{opacity:0;max-width:0;overflow:hidden;transition:opacity .18s,max-width .28s}
-.os-status-tab small{display:block;opacity:1;max-width:30px;overflow:hidden;font-size:13px;font-weight:750;transition:opacity .18s,max-width .28s}
+.os-status-tab small{display:block;opacity:1;max-width:30px;overflow:hidden;color:inherit;font-size:13px;font-weight:750;transition:opacity .18s,max-width .28s}
 .os-status-tab.active{flex:0 0 auto;width:auto;min-width:0;padding:0 5px}
 .os-status-tab.active span{opacity:1;max-width:130px}
 .os-status-tab.active small{opacity:1;max-width:30px}
 .os-status-tab.active span{font-size:12px;font-weight:750}
-.os-status-tab:focus-visible{outline:2px solid var(--tab-color);outline-offset:3px}
+.os-status-tab:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .os-kanban-track{display:flex;gap:0;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-snap-stop:always;scroll-behavior:smooth;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;padding:2px 0 12px}
 .os-kanban-track::-webkit-scrollbar{display:none}
 .os-kanban-slide{flex:0 0 100%;width:100%;min-width:0;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;border-radius:11px;padding:10px;background:color-mix(in srgb,var(--slide-accent) 4%,var(--bg));border:1px solid color-mix(in srgb,var(--slide-accent) 22%,var(--ln));}
@@ -1459,7 +1459,7 @@ function osKanban(){
  const list=all.filter(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return !q||norm([numeroOS(o),o.numero,o.descricao,o.solicitante,o.status,v?.placa,v?.marca,v?.modelo,v?.setor].join(' ')).includes(q)});
  const counts=OS_BOARD_STATES.map(([status])=>list.filter(o=>o.status===status).length);
  const selected=OS_BOARD_STATES.some(x=>x[0]===view.osStatus)?view.osStatus:'aberta';
- const tabs=OS_BOARD_STATES.map(([status,label,color],i)=>'<button type="button" class="os-status-tab '+(selected===status?'active':'')+'" data-a="osStatus" data-p="'+status+'" data-os-status="'+status+'" aria-label="'+label+' · '+counts[i]+'" aria-pressed="'+(selected===status)+'" style="--tab-color:'+color+'"><span>'+label+'</span><small>'+counts[i]+'</small></button>').join('');
+ const tabs=OS_BOARD_STATES.map(([status,label,color],i)=>'<button type="button" class="os-status-tab '+(selected===status?'active':'')+'" data-a="osStatus" data-p="'+status+'" data-os-status="'+status+'" aria-label="'+label+' · '+counts[i]+'" aria-pressed="'+(selected===status)+'" ><span>'+label+'</span><small>'+counts[i]+'</small></button>').join('');
  const slides=OS_BOARD_STATES.map(([status,label,color])=>{
   const rows=list.filter(o=>o.status===status).sort((a,b)=>(Date.parse(b.aberta_em||'')||instanteHistorico(b))-(Date.parse(a.aberta_em||'')||instanteHistorico(a)));
   const cards=rows.length?rows.map(o=>{
