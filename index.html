@@ -717,6 +717,23 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 @media(max-width:520px){.os-status-tabs{gap:8px}.os-status-tab.active{padding:0 10px}.os-kanban-slide{padding:9px}}
 @media(prefers-reduced-motion:reduce){.sk-line{animation:none}.os-board-shell,.os-status-tab,.os-status-tab i,.os-status-tab span,.os-status-tab small,.os-kanban-card{transition:none!important}.os-kanban-track{scroll-behavior:auto}}
 
+
+/* Barra horizontal: ícones nas seções inativas e rótulo na seção atual */
+@media (min-width:320px) and (max-width:2200px){
+ #tablet-nav-root .tablet-nav-item{display:flex;align-items:center;justify-content:center;gap:0;flex:1;min-width:0}
+ #tablet-nav-root .tablet-nav-icon{width:21px;height:21px;flex:0 0 21px;display:grid;place-items:center;opacity:.86;transform:scale(1);transition:opacity .22s ease,transform .34s cubic-bezier(.22,1,.36,1),width .34s,flex-basis .34s}
+ #tablet-nav-root .tablet-nav-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+ #tablet-nav-root .tablet-nav-label{display:block;max-width:0;overflow:hidden;opacity:0;white-space:nowrap;transform:translateX(-5px);transition:max-width .38s cubic-bezier(.22,1,.36,1),opacity .22s ease,transform .38s cubic-bezier(.22,1,.36,1)}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"]{flex:1.65;gap:6px}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"] .tablet-nav-icon{width:0;flex-basis:0;opacity:0;transform:scale(.65)}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"] .tablet-nav-label{max-width:120px;opacity:1;transform:translateX(0)}
+ #tablet-nav-root.nav-phase-y .tablet-nav-item{justify-content:flex-start;gap:0}
+ #tablet-nav-root.nav-phase-y .tablet-nav-icon{display:none}
+ #tablet-nav-root.nav-phase-y .tablet-nav-label{max-width:150px;opacity:1;transform:none}
+}
+@media (min-width:700px) and (max-width:2200px){
+ #tablet-nav-root .tablet-nav-rail{width:min(380px,calc(100vw - 104px))}
+}
 </style>
 </head>
 <body>
@@ -1309,7 +1326,8 @@ function paintTabletNav(tabs){
  // Constrói a estrutura apenas uma vez; trocar de módulo não recria o trilho
  // nem dispara novamente as transições CSS da navegação.
  if(!rail||!trigger){
-  const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}">${t[1]}</button>`).join('');
+  const icons={vei:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l1.5-5h15L21 13v6h-2v-2H5v2H3zM5 8l-1 5h16l-1-5M6 16h.01M18 16h.01M7 8l1-3h8l1 3"/></svg>',os:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8M9 3h6v3H9zM6 5H4v16h16V5h-2M8 11h8M8 15h8"/></svg>',pn:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M7 15l4-4 3 2 6-7"/></svg>',eq:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 4.2a3.5 3.5 0 0 1 0 6.8M17 14.5a4 4 0 0 1 4 4V20"/></svg>',usuarios:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20M16 5a3.5 3.5 0 0 1 0 6.5M18 14a4 4 0 0 1 3.5 4V20"/></svg>'};
+  const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}"><span class="tablet-nav-icon">${icons[t[0]]||''}</span><span class="tablet-nav-label">${t[1]}</span></button>`).join('');
   root.innerHTML=`<div class="tablet-swipe-zone" aria-hidden="true"></div><nav class="tablet-nav-rail" aria-label="Seções; arraste na faixa acima da navegação para navegar">${items}</nav><button type="button" class="tablet-nav-trigger" aria-label="Abrir ou fechar menu de navegação" aria-expanded="false">☰</button>`;
   rail=root.querySelector('.tablet-nav-rail');
   trigger=root.querySelector('.tablet-nav-trigger');
