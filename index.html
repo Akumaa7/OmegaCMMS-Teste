@@ -53,6 +53,10 @@ nav button{flex:1;padding:9px 6px;border:1px solid var(--ln);background:var(--sf
 nav button:hover{transform:translateY(-2px)}
 nav button[aria-current="page"]{background:var(--pr);color:var(--pt);border-color:var(--pr);box-shadow:0 4px 12px #c8102e44}
 main{max-width:760px;margin:0 auto;padding:16px}
+/* Evita que a barra reproduza a animação do menu durante troca de módulo */
+#tablet-nav-root.nav-no-transition .tablet-nav-rail,
+#tablet-nav-root.nav-no-transition .tablet-nav-item,
+#tablet-nav-root.nav-no-transition .tablet-nav-trigger{transition:none!important}
 /* Navegação por gesto com trilho que se transforma no menu */
 #tablet-nav-root{display:none}
 @media (min-width:320px) and (max-width:2200px){
@@ -1072,7 +1076,7 @@ const X={
  rmFoto:id=>{const i=stage.findIndex(s=>s.id===id);if(i<0)return;URL.revokeObjectURL(stage[i].url);stage.splice(i,1);const r=document.querySelector(`[data-row="${id}"]`);if(r)r.remove()},
  rmExistingOSFoto:id=>{const f=$('#dlg form[data-f="osEdit"]');if(!f)return;const a=S.anexos.find(x=>x.id===id);if(!confirm('Remover esta foto da ordem de serviço? O vínculo será apagado e o arquivo físico será removido do Storage após a confirmação do servidor.'))return;const h=f.elements.removeAttachments,ids=(h.value||'').split(',').filter(Boolean);if(!ids.includes(id))h.value=[...ids,id].join(',');const row=document.querySelector(`[data-existing-photo="${id}"]`);if(row)row.remove()},
  osDetalhe:id=>{const o=S.ordens_servico.find(x=>x.id===id);if(o)detalheOS(o)},
- go:t=>{const f=()=>{if(P.role==='motorista')return toast('Acesso restrito.');if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
+ go:t=>{const f=()=>{if(P.role==='motorista')return toast('Acesso restrito.');if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');resetTabletNavForNavigation();view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
  abrir:id=>{if(id){if(!view.id)history.pushState({omegaVehicle:true},'','#veiculo');view.id=id;view.h=null;view.ex={}}else{view.id=null}renderMain(true);paintHead();scrollTo(0,0)},
  sair:async()=>{signedFotoUrls={};signedFotoExp={};P={user:null,mec:false,admin:false,username:null,role:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app();try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){toast('A tela foi encerrada, mas não foi possível confirmar a saída no servidor. Verifique a conexão.')}},
  novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaRev:id=>gate(()=>formRev(id)),novaOS:id=>formOS(id),
@@ -1277,6 +1281,13 @@ function paintHead(){const n=$('#nav');if(!n)return;
 }
 let tabletNavOpen=false;
 let tabletNavMotionTimer=null;
+function resetTabletNavForNavigation(){
+ const root=$('#tablet-nav-root');if(!root)return;
+ clearTimeout(tabletNavMotionTimer);tabletNavOpen=false;
+ root.classList.add('nav-no-transition');
+ root.classList.remove('open','nav-phase-x','nav-phase-y');
+ requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('nav-no-transition')));
+}
 function setTabletNavOpen(open){
  const root=$('#tablet-nav-root');if(!root)return;
  clearTimeout(tabletNavMotionTimer);
