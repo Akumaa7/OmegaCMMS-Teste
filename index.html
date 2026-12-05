@@ -1594,7 +1594,7 @@ function detalheOS(o){
 function textoRelatorioOS(o){
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o),revs=S.revisoes.filter(r=>r.os_id===o.id);
  const st=o.status==='resolvida'?'CONCLUÍDA':o.status==='parcialmente_concluida'?'PARCIALMENTE CONCLUÍDA':o.status==='em_andamento'?'EM ANDAMENTO':'ABERTA';
- const linhas=['OMEGA CMMS · ORDEM DE SERVIÇO', 'Número: '+numeroOS(o), 'Veículo: '+[v?.marca,v?.modelo].filter(Boolean).join(' ')+' · Placa: '+(v?.placa||'—'), 'Status: '+st, 'Abertura: '+dataHoraEvento(o.aberta_em,o.data), 'Solicitante: '+(o.solicitante||'Não informado'), 'Quilometragem: '+(leitura(o.km,o.hs)||'Não informada'), 'Prioridade: '+(o.prioridade==='urgente'?'Urgente':'Normal'), '', 'PROBLEMAS E EXECUÇÕES'];
+ const linhas=['OMEGA CMMS · ORDEM DE SERVIÇO', 'Número: '+numeroOS(o), 'Veículo: '+[v?.marca,v?.modelo].filter(Boolean).join(' ')+' · Placa: '+(v?.placa||'—'), 'Status: '+st, 'Abertura: '+dataHoraEvento(o.aberta_em,o.data), 'Solicitante: '+(o.solicitante||'Não informado'), 'Quilometragem: '+(leitura(o.km,o.hs)||'Não informada'), 'Prioridade: '+(o.prioridade==='urgente'?'Urgente':'Normal'), '', 'OCORRÊNCIAS E EXECUÇÕES'];
  ps.forEach((p,i)=>{linhas.push('',(i+1)+'. '+(cat(p.categoria)?.nome||'Outro'),'Situação: '+pName(p.status),p.descricao,'Responsável: '+(S.mecanicos.find(m=>m.id===p.atribuido_mecanico_id)?.nome||'Não atribuído')); const cs=(S.os_problema_comentarios||[]).filter(c=>c.problema_id===p.id).sort((a,b)=>String(a.criado_em).localeCompare(String(b.criado_em)));cs.forEach(c=>linhas.push('Comentário ('+(c.autor_nome||'Equipe')+' · '+dataHoraEvento(c.criado_em)+'): '+c.conteudo));const rr=revs.filter(r=>r.problema_id===p.id);if(rr.length)rr.forEach(r=>{linhas.push('Execução: '+(r.descricao||'Não informada'),'Data: '+dataHoraEvento(r.registrada_em,r.data),'Responsável: '+(r.mecanico_nome||'Não informado'),'Peças: '+(r.pecas||'Não informadas'),'Custo: '+(Number(r.custo)>0?fm(r.custo):'Não informado'));if(r.causa_raiz)linhas.push('Causa raiz: '+r.causa_raiz)});else linhas.push('Execução: ainda não registrada')});
  const total=revs.reduce((n,r)=>n+(Number(r.custo)||0),0);linhas.push('','CUSTO TOTAL REGISTRADO: '+fm(total));return linhas.join('\n');
 }
@@ -1811,7 +1811,7 @@ function problemaPodeExcluir(p){
  return marcos||(autor&&Number.isFinite(criado)&&criado<=Date.now()&&Date.now()-criado<=86400000);
 }
 function formEditarProblema(p){
- if(!p||!podeEditarProblema(p)){toast('Somente quem criou o problema ou um administrador pode editá-lo.');return;}
+ if(!p||!podeEditarProblema(p)){toast('Somente quem criou a ocorrência ou um administrador pode editá-la.');return;}
  const key='pedit-'+(++pSeq);pStages[key]=[];
  const photos=fotosDe(a=>a.problema_id===p.id);
  const photoHtml=photos.length?'<div class="problem-existing-photos">'+photos.map(a=>'<label class="problem-existing-photo"><img src="'+esc(fsrc(a))+'" alt="'+esc(a.legenda||'Foto anexada')+'"><span><input type="checkbox" name="remover_fotos" value="'+a.id+'"> Remover</span></label>').join('')+'</div>':'<p class="mu">Nenhuma foto anexada.</p>';
@@ -1880,7 +1880,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 F.editarProblema=async f=>{
  const p=S.os_problemas.find(x=>x.id===f.elements.id.value);if(!p)return;if(!podeEditarProblema(p)){D.close();return toast('Somente quem criou o problema ou um administrador pode editá-lo.');}
  const descricao=f.descricao.value.trim();if(!descricao)return $('#ferr').textContent='Descreva a ocorrência.';
- const status=f.status.value;if(['resolvido','nao_executado'].includes(p.status)&&status!==p.status)return $('#ferr').textContent='Problemas encerrados não podem ser reabertos por edição. Registre uma nova ocorrência na OS.';
+ const status=f.status.value;if(['resolvido','nao_executado'].includes(p.status)&&status!==p.status)return $('#ferr').textContent='Ocorrências encerradas não podem ser reabertos por edição. Registre uma nova ocorrência na OS.';
  if(pBusy)return $('#ferr').textContent='Aguarde as fotos terminarem de carregar.';
  const patch={...p,categoria:f.categoria.value||null,descricao,atribuido_mecanico_id:f.responsavel.value||null,status,pecas_solicitadas:(pieceDrafts[p.id]||[]).filter(x=>x.nome.trim()).map(x=>({nome:x.nome.trim(),quantidade:Math.max(1,Number(x.quantidade)||1)})),observacao_solicitacao:f.observacao_solicitacao.value.trim()||null,atualizado_em:new Date().toISOString()};
  if(status==='resolvido'&&p.status!=='resolvido')return $('#ferr').textContent='Para concluir, use Registrar execução e mantenha o histórico do serviço.';
