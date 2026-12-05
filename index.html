@@ -53,6 +53,20 @@ nav button{flex:1;padding:9px 6px;border:1px solid var(--ln);background:var(--sf
 nav button:hover{transform:translateY(-2px)}
 nav button[aria-current="page"]{background:var(--pr);color:var(--pt);border-color:var(--pr);box-shadow:0 4px 12px #c8102e44}
 main{max-width:760px;margin:0 auto;padding:16px}
+/* Navegação ergonômica para tablets */
+#tablet-nav-root{display:none}
+@media (min-width:768px) and (max-width:1600px){
+ #nav>nav{max-width:900px}
+ #tablet-nav-root{display:block}
+ #tablet-nav-root .tablet-nav-trigger{position:fixed;z-index:1200;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:54px;height:54px;border:1px solid var(--ln);border-radius:17px;background:var(--sf);color:var(--ink);box-shadow:0 5px 18px #0002;font-size:22px;display:grid;place-items:center;touch-action:manipulation}
+ #tablet-nav-root .tablet-nav-panel{position:fixed;z-index:1199;right:max(14px,env(safe-area-inset-right));bottom:82px;width:min(230px,calc(100vw - 28px));padding:7px;background:var(--sf);border:1px solid var(--ln);border-radius:15px;box-shadow:0 12px 36px #0003;display:grid;gap:3px;transform:translateY(8px) scale(.98);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s}
+ #tablet-nav-root.open .tablet-nav-panel{opacity:1;visibility:visible;transform:none}
+ #tablet-nav-root .tablet-nav-item{display:flex;align-items:center;min-height:46px;padding:0 13px;border:0;border-radius:10px;background:transparent;text-align:left;font-weight:600}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"]{background:color-mix(in srgb,var(--pr) 11%,var(--sf));color:var(--pr)}
+ #tablet-nav-root .tablet-nav-item:active{background:var(--bg)}
+ #tablet-nav-root .tablet-nav-hint{padding:8px 12px 5px;color:var(--mu);font-size:11px}
+}
+
 .in>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
 .btn{border:1px solid var(--ln);background:var(--sf);border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s}
 .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px #0002}.btn:active{transform:scale(.96)}
@@ -1200,13 +1214,54 @@ function app(anim,em){
  if(!P.user){A.innerHTML=`<div class="login">${mark('',84)}<h1 style="--i:1">Omega Service</h1><p class="mu" style="--i:2">Histórico de revisões da oficina</p>
  <form data-f="login" style="--i:3"><label>Usuário<input name="username" required minlength="3" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus placeholder="Seu usuário"></label><label>Senha<input type="password" name="pw" required autocomplete="current-password"></label><p class="err">${esc(lerr)}</p><button class="btn pri">Entrar</button></form>
  <p class="mu" style="font-size:14px">Os dados e as permissões são carregados conforme o perfil de acesso.</p></div>`;return}
- A.innerHTML=`<header><div class="lg">${mark('',32)}Omega Service</div><div id="pill"></div><button class="hb" id="ins" data-a="instalar" ${ip?'':'hidden'}>Instalar</button><button class="hb" data-a="sair">Sair</button></header><div id="nav"></div><main id="main"></main>`;
+ A.innerHTML=`<header><div class="lg">${mark('',32)}Omega Service</div><div id="pill"></div><button class="hb" id="ins" data-a="instalar" ${ip?'':'hidden'}>Instalar</button><button class="hb" data-a="sair">Sair</button></header><div id="nav"></div><main id="main"></main><div id="tablet-nav-root"></div>`;
  paint();paintHead();renderMain(true)}
 function paintHead(){const n=$('#nav');if(!n)return;
  if(P.role==='motorista'){n.innerHTML='';return}
  const tabs=[['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
- n.innerHTML=`<nav>${tabs.map(t=>`<button ${view.tab===t[0]?'aria-current="page"':''} data-a="go" data-p="${t[0]}">${t[1]}</button>`).join('')}</nav>`
+ n.innerHTML=`<nav>${tabs.map(t=>`<button ${view.tab===t[0]?'aria-current="page"':''} data-a="go" data-p="${t[0]}">${t[1]}</button>`).join('')}</nav>`;
+ paintTabletNav(tabs)
 }
+let tabletNavOpen=false;
+function paintTabletNav(tabs){
+ const root=$('#tablet-nav-root');if(!root)return;
+ root.classList.toggle('open',tabletNavOpen);
+ root.innerHTML=`<div class="tablet-nav-panel" role="menu" aria-label="Navegação principal"><div class="tablet-nav-hint">IR PARA</div>${tabs.map(t=>`<button class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}">${t[1]}</button>`).join('')}</div><button type="button" class="tablet-nav-trigger" aria-label="Abrir navegação" aria-expanded="${tabletNavOpen}">☰</button>`;
+}
+function tabletTabs(){
+ return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']:[]])];
+}
+function tabletSwipeAllowed(target){
+ if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],dialog,[role="dialog"],.os-board-shell,#os-board-track,.os-status-tabs,.os-requester-options,.os-vehicle-picker,.lightbox,[data-no-module-swipe]'))return false;
+ for(let el=target;el&&el!==document.body;el=el.parentElement){
+  const st=getComputedStyle(el);
+  if((st.overflowX==='auto'||st.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+8)return false;
+ }
+ return true;
+}
+let tabletTouchStart=null;
+document.addEventListener('touchstart',e=>{
+ if(!matchMedia('(min-width:768px) and (max-width:1600px)').matches||e.touches.length!==1)return;
+ tabletTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY,target:e.target};
+},{passive:true});
+document.addEventListener('touchend',e=>{
+ if(!tabletTouchStart||!matchMedia('(min-width:768px) and (max-width:1600px)').matches){tabletTouchStart=null;return}
+ const start=tabletTouchStart;tabletTouchStart=null;
+ if(!tabletSwipeAllowed(start.target)||D.open||view.id||view.osDetailId)return;
+ const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+ if(Math.abs(dx)<72||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ const tabs=tabletTabs(),at=tabs.findIndex(x=>x[0]===view.tab),next=at+(dx<0?1:-1);
+ if(next<0||next>=tabs.length)return;
+ tabletNavOpen=false;X.go(tabs[next][0]);
+},{passive:true});
+document.addEventListener('click',e=>{
+ const root=$('#tablet-nav-root');if(!root)return;
+ if(e.target.closest('.tablet-nav-trigger')){tabletNavOpen=!tabletNavOpen;root.classList.toggle('open',tabletNavOpen);const b=root.querySelector('.tablet-nav-trigger');if(b)b.setAttribute('aria-expanded',String(tabletNavOpen));return}
+ const item=e.target.closest('[data-tablet-go]');
+ if(item){const tab=item.dataset.tabletGo;tabletNavOpen=false;root.classList.remove('open');X.go(tab);return}
+ if(tabletNavOpen&&!e.target.closest('.tablet-nav-panel')){tabletNavOpen=false;root.classList.remove('open')}
+});
+
 function usuariosView(){
  if(!P.admin)return '<p class="mu">Acesso restrito ao administrador.</p>';
  return `<div class="bar"><div><h2 style="margin:0">Contas de acesso</h2></div><button class="btn pri" data-a="novoUsuario">Novo funcionário</button></div>
