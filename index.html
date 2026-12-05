@@ -749,6 +749,16 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 @media (min-width:700px) and (max-width:2200px){
  #tablet-nav-root .tablet-nav-item:not([aria-current="page"]){flex-basis:38px;width:38px}
 }
+
+/* Navegação dimensionada pelo conteúdo, sem larguras artificiais */
+@media (min-width:320px) and (max-width:2200px){
+ #tablet-nav-root .tablet-nav-rail{box-sizing:border-box;width:max-content;max-width:calc(100vw - 88px)}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"]{flex:0 0 auto;width:max-content;max-width:none}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"] .tablet-nav-label{max-width:none}
+ #tablet-nav-root.nav-phase-y .tablet-nav-rail{width:max-content;min-width:0;max-width:calc(100vw - 28px);align-items:stretch}
+ #tablet-nav-root.nav-phase-y .tablet-nav-item{box-sizing:border-box;flex:0 0 auto;width:auto;min-width:0;max-width:100%;padding-left:12px;padding-right:12px}
+ #tablet-nav-root.nav-phase-y .tablet-nav-label{display:block;max-width:none;width:max-content;max-width:calc(100vw - 56px)}
+}
 </style>
 </head>
 <body>
