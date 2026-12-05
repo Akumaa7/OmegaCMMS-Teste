@@ -53,19 +53,26 @@ nav button{flex:1;padding:9px 6px;border:1px solid var(--ln);background:var(--sf
 nav button:hover{transform:translateY(-2px)}
 nav button[aria-current="page"]{background:var(--pr);color:var(--pt);border-color:var(--pr);box-shadow:0 4px 12px #c8102e44}
 main{max-width:760px;margin:0 auto;padding:16px}
-/* Navegação ergonômica para tablets */
+/* Navegação ergonômica para telas touch maiores */
 #tablet-nav-root{display:none}
-@media (min-width:768px) and (max-width:1600px){
+@media (min-width:700px) and (max-width:2200px){
  #nav>nav{display:none}
  #tablet-nav-root{display:block}
- #tablet-nav-root .tablet-nav-trigger{position:fixed;z-index:1200;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:54px;height:54px;border:1px solid var(--ln);border-radius:17px;background:var(--sf);color:var(--ink);box-shadow:0 5px 18px #0002;font-size:22px;display:grid;place-items:center;touch-action:manipulation}
- #tablet-nav-root .tablet-nav-panel{position:fixed;z-index:1199;right:max(14px,env(safe-area-inset-right));bottom:82px;width:min(230px,calc(100vw - 28px));padding:7px;background:var(--sf);border:1px solid var(--ln);border-radius:15px;box-shadow:0 12px 36px #0003;display:grid;gap:3px;transform:translateY(8px) scale(.98);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s}
+ main#main{padding-bottom:82px}
+ #tablet-nav-root .tablet-nav-rail{position:fixed;z-index:1198;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(540px,calc(100vw - 104px));min-height:42px;padding:4px;display:flex;align-items:center;gap:3px;border:1px solid color-mix(in srgb,var(--ln) 82%,transparent);border-radius:14px;background:color-mix(in srgb,var(--sf) 91%,transparent);box-shadow:0 5px 22px #0002;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+ #tablet-nav-root .tablet-nav-item{position:relative;flex:1;min-width:0;height:34px;padding:0 5px;border:0;border-radius:10px;background:transparent;color:var(--mu);font-size:clamp(10px,1.35vw,12px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .24s,background .24s,transform .24s}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"]{background:color-mix(in srgb,var(--pr) 12%,var(--sf));color:var(--pr)}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"]::after{content:"";position:absolute;left:34%;right:34%;bottom:3px;height:2px;border-radius:2px;background:var(--pr);animation:tablet-indicator-in .28s cubic-bezier(.2,.8,.2,1) both}
+ #tablet-nav-root .tablet-nav-item:active{transform:scale(.96)}
+ #tablet-nav-root .tablet-nav-trigger{position:fixed;z-index:1200;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:44px;height:44px;border:1px solid var(--ln);border-radius:14px;background:color-mix(in srgb,var(--sf) 94%,transparent);color:var(--ink);box-shadow:0 5px 18px #0002;font-size:19px;display:grid;place-items:center;backdrop-filter:blur(12px);touch-action:manipulation;transition:transform .2s,background .2s}
+ #tablet-nav-root .tablet-nav-trigger:active{transform:scale(.94)}
+ #tablet-nav-root .tablet-nav-panel{position:fixed;z-index:1199;right:max(14px,env(safe-area-inset-right));bottom:68px;width:min(230px,calc(100vw - 28px));padding:7px;background:var(--sf);border:1px solid var(--ln);border-radius:15px;box-shadow:0 12px 36px #0003;display:grid;gap:3px;transform:translateY(8px) scale(.98);opacity:0;visibility:hidden;transition:opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1),visibility .2s}
  #tablet-nav-root.open .tablet-nav-panel{opacity:1;visibility:visible;transform:none}
- #tablet-nav-root .tablet-nav-item{display:flex;align-items:center;min-height:46px;padding:0 13px;border:0;border-radius:10px;background:transparent;text-align:left;font-weight:600}
- #tablet-nav-root .tablet-nav-item[aria-current="page"]{background:color-mix(in srgb,var(--pr) 11%,var(--sf));color:var(--pr)}
- #tablet-nav-root .tablet-nav-item:active{background:var(--bg)}
+ #tablet-nav-root .tablet-nav-panel .tablet-nav-item{display:flex;align-items:center;min-height:42px;height:42px;padding:0 13px;text-align:left;font-size:13px}
  #tablet-nav-root .tablet-nav-hint{padding:8px 12px 5px;color:var(--mu);font-size:11px}
 }
+@keyframes tablet-indicator-in{from{transform:scaleX(.25);opacity:.35}to{transform:scaleX(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#tablet-nav-root *{transition:none!important;animation:none!important}}
 
 .in>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
 .btn{border:1px solid var(--ln);background:var(--sf);border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s}
@@ -1226,7 +1233,8 @@ let tabletNavOpen=false;
 function paintTabletNav(tabs){
  const root=$('#tablet-nav-root');if(!root)return;
  root.classList.toggle('open',tabletNavOpen);
- root.innerHTML=`<div class="tablet-nav-panel" role="menu" aria-label="Navegação principal"><div class="tablet-nav-hint">IR PARA</div>${tabs.map(t=>`<button class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}">${t[1]}</button>`).join('')}</div><button type="button" class="tablet-nav-trigger" aria-label="Abrir navegação" aria-expanded="${tabletNavOpen}">☰</button>`;
+ const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}">${t[1]}</button>`).join('');
+ root.innerHTML=`<nav class="tablet-nav-rail" aria-label="Seções; arraste para os lados para navegar">${items}</nav><div class="tablet-nav-panel" role="menu" aria-label="Navegação principal"><div class="tablet-nav-hint">IR PARA</div>${tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}">${t[1]}</button>`).join('')}</div><button type="button" class="tablet-nav-trigger" aria-label="Abrir menu de navegação" aria-expanded="${tabletNavOpen}">☰</button>`;
 }
 function tabletTabs(){
  return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
@@ -1239,21 +1247,23 @@ function tabletSwipeAllowed(target){
  }
  return true;
 }
-let tabletTouchStart=null;
-document.addEventListener('touchstart',e=>{
- if(!matchMedia('(min-width:768px) and (max-width:1600px)').matches||e.touches.length!==1)return;
- tabletTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY,target:e.target};
+let tabletPointerStart=null;
+const tabletNavMedia='(min-width:700px) and (max-width:2200px)';
+document.addEventListener('pointerdown',e=>{
+ if(!matchMedia(tabletNavMedia).matches||e.isPrimary===false||e.pointerType==='mouse'&&e.button!==0)return;
+ tabletPointerStart={x:e.clientX,y:e.clientY,target:e.target,pointerId:e.pointerId};
 },{passive:true});
-document.addEventListener('touchend',e=>{
- if(!tabletTouchStart||!matchMedia('(min-width:768px) and (max-width:1600px)').matches){tabletTouchStart=null;return}
- const start=tabletTouchStart;tabletTouchStart=null;
+document.addEventListener('pointerup',e=>{
+ if(!tabletPointerStart||!matchMedia(tabletNavMedia).matches||e.pointerId!==tabletPointerStart.pointerId){tabletPointerStart=null;return}
+ const start=tabletPointerStart;tabletPointerStart=null;
  if(!tabletSwipeAllowed(start.target)||D.open||view.id||view.osDetailId)return;
- const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
- if(Math.abs(dx)<72||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ const dx=e.clientX-start.x,dy=e.clientY-start.y;
+ if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
  const tabs=tabletTabs(),at=tabs.findIndex(x=>x[0]===view.tab),next=at+(dx<0?1:-1);
  if(next<0||next>=tabs.length)return;
  tabletNavOpen=false;X.go(tabs[next][0]);
 },{passive:true});
+document.addEventListener('pointercancel',()=>{tabletPointerStart=null},{passive:true});
 document.addEventListener('click',e=>{
  const root=$('#tablet-nav-root');if(!root)return;
  if(e.target.closest('.tablet-nav-trigger')){tabletNavOpen=!tabletNavOpen;root.classList.toggle('open',tabletNavOpen);const b=root.querySelector('.tablet-nav-trigger');if(b)b.setAttribute('aria-expanded',String(tabletNavOpen));return}
