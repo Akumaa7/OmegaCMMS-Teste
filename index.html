@@ -56,7 +56,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
 /* Navegação ergonômica para tablets */
 #tablet-nav-root{display:none}
 @media (min-width:768px) and (max-width:1600px){
- #nav>nav{max-width:900px}
+ #nav>nav{display:none}
  #tablet-nav-root{display:block}
  #tablet-nav-root .tablet-nav-trigger{position:fixed;z-index:1200;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:54px;height:54px;border:1px solid var(--ln);border-radius:17px;background:var(--sf);color:var(--ink);box-shadow:0 5px 18px #0002;font-size:22px;display:grid;place-items:center;touch-action:manipulation}
  #tablet-nav-root .tablet-nav-panel{position:fixed;z-index:1199;right:max(14px,env(safe-area-inset-right));bottom:82px;width:min(230px,calc(100vw - 28px));padding:7px;background:var(--sf);border:1px solid var(--ln);border-radius:15px;box-shadow:0 12px 36px #0003;display:grid;gap:3px;transform:translateY(8px) scale(.98);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s}
@@ -1229,7 +1229,7 @@ function paintTabletNav(tabs){
  root.innerHTML=`<div class="tablet-nav-panel" role="menu" aria-label="Navegação principal"><div class="tablet-nav-hint">IR PARA</div>${tabs.map(t=>`<button class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}">${t[1]}</button>`).join('')}</div><button type="button" class="tablet-nav-trigger" aria-label="Abrir navegação" aria-expanded="${tabletNavOpen}">☰</button>`;
 }
 function tabletTabs(){
- return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']:[]])];
+ return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
 }
 function tabletSwipeAllowed(target){
  if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],dialog,[role="dialog"],.os-board-shell,#os-board-track,.os-status-tabs,.os-requester-options,.os-vehicle-picker,.lightbox,[data-no-module-swipe]'))return false;
