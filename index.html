@@ -623,11 +623,11 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .sk-wrap{display:grid;gap:10px}.sk-card{border:1px solid var(--ln);background:var(--sf);border-radius:12px;padding:14px;display:grid;gap:10px}.sk-line{height:11px;border-radius:8px;background:linear-gradient(90deg,var(--bg) 25%,var(--ln) 45%,var(--bg) 65%);background-size:220% 100%;animation:sk-shimmer 1.25s ease-in-out infinite}.sk-line.short{width:34%}.sk-line.mid{width:62%}.sk-line.long{width:88%}.sk-line.title{height:17px;width:48%}@keyframes sk-shimmer{to{background-position:-220% 0}}
 .os-board-shell{--os-accent:#d97706;padding-top:0;transition:--os-accent .32s ease}
 .os-status-tabs{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 0;padding:3px 0 9px;min-height:38px;border-bottom:2px solid var(--os-accent);transition:border-color .32s ease}
-.os-status-tab{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 30px;width:30px;height:30px;min-width:30px;padding:0;border:0;border-radius:0;background:transparent;color:inherit;cursor:pointer;overflow:hidden;white-space:nowrap;transition:flex-basis .34s cubic-bezier(.2,.8,.2,1),width .34s,padding .34s}
+.os-status-tab{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 30px;width:30px;height:30px;min-width:30px;padding:0!important;border:0!important;border-radius:0!important;background:var(--bg)!important;color:var(--tx)!important;box-shadow:none!important;outline:none;cursor:pointer;overflow:hidden;white-space:nowrap;transition:flex-basis .34s cubic-bezier(.2,.8,.2,1),width .34s,padding .34s,color .2s}
 .os-status-tab i{display:none}
 .os-status-tab span{opacity:0;max-width:0;overflow:hidden;transition:opacity .18s,max-width .28s}
 .os-status-tab small{display:block;opacity:1;max-width:30px;overflow:hidden;color:inherit;font-size:13px;font-weight:750;transition:opacity .18s,max-width .28s}
-.os-status-tab.active{flex:0 0 auto;width:auto;min-width:0;padding:0 5px}
+.os-status-tab.active{flex:0 0 auto;width:auto;min-width:0;padding:0 5px!important;background:var(--bg)!important;color:var(--tx)!important;box-shadow:none!important}
 .os-status-tab.active span{opacity:1;max-width:130px}
 .os-status-tab.active small{opacity:1;max-width:30px}
 .os-status-tab.active span{font-size:12px;font-weight:750}
@@ -643,7 +643,7 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .os-kanban-card b{display:block;font-size:13px}.os-kanban-card small{display:block;color:var(--mu);font-size:11px;margin-top:4px}
 .os-kanban-card .os-kanban-progress{height:4px;border-radius:9px;background:var(--bg);overflow:hidden;margin-top:8px}.os-kanban-card .os-kanban-progress i{display:block;height:100%;background:var(--ok);border-radius:9px}
 .os-board-empty{padding:24px 12px;text-align:center;color:var(--mu);font-size:12px;border:1px dashed var(--ln);border-radius:9px;background:var(--sf)}
-@media(max-width:520px){.os-status-tabs{gap:8px}.os-status-tab.active{padding:0 10px}.os-kanban-slide{padding:9px}}
+@media(max-width:520px){.os-status-tabs{gap:8px}.os-status-tab.active{padding:0 5px!important}.os-kanban-slide{padding:9px}}
 @media(prefers-reduced-motion:reduce){.sk-line{animation:none}.os-board-shell,.os-status-tab,.os-status-tab i,.os-status-tab span,.os-status-tab small,.os-kanban-card{transition:none!important}.os-kanban-track{scroll-behavior:auto}}
 </style>
 </head>
