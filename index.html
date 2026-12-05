@@ -36,7 +36,7 @@ header .lg{font:700 24px "Barlow Condensed",sans-serif;flex:1;display:flex;align
 @keyframes dr{to{stroke-dashoffset:0}}@keyframes fl{to{fill-opacity:1}}
 @keyframes spo{to{opacity:0;transform:scale(1.08);visibility:hidden}}
 @keyframes trk{from{opacity:0;letter-spacing:.9em}to{opacity:1;letter-spacing:.42em}}
-#sp{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 42%,#c2102f,#a50b27 60%,#8a0920);color:#fff;display:grid;place-items:center;animation:spo .55s ease 2.5s forwards}
+#sp{position:fixed;inset:0;z-index:2000;background:radial-gradient(circle at 50% 42%,#c2102f,#a50b27 60%,#8a0920);color:#fff;display:grid;place-items:center;animation:spo .55s ease 2.5s forwards}
 #sp .mk{--s:min(36vw,160px);filter:drop-shadow(0 6px 22px #0004)}
 .wm{margin-top:18px;text-align:center;line-height:1}
 .wm b{display:block;font:700 clamp(36px,11vw,52px)/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;opacity:0;animation:rise .6s cubic-bezier(.2,.8,.2,1) 1.4s forwards}
@@ -56,8 +56,8 @@ main{max-width:760px;margin:0 auto;padding:16px}
 /* Navegação por gesto com trilho que se transforma no menu */
 #tablet-nav-root{display:none}
 @media (min-width:320px) and (max-width:2200px){
- #tablet-nav-root .tablet-swipe-zone{position:fixed;z-index:8;left:0;right:0;height:58px;pointer-events:none;background:transparent}
- #tablet-nav-root .tablet-swipe-zone::after{content:"";position:absolute;top:7px;left:50%;width:24px;height:3px;transform:translateX(-50%);border-radius:4px;background:var(--mu);opacity:.14}
+ #tablet-nav-root .tablet-swipe-zone{position:fixed;z-index:8;left:0;right:0;height:72px;pointer-events:none;background:transparent}
+ #tablet-nav-root .tablet-swipe-zone::after{content:"";position:absolute;top:8px;left:50%;width:28px;height:3px;transform:translateX(-50%);border-radius:4px;background:var(--mu);opacity:.18}
 }
 @media (min-width:700px) and (max-width:2200px){
  #nav>nav{display:none}
@@ -1297,7 +1297,7 @@ function paintTabletNav(tabs){
  const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}">${t[1]}</button>`).join('');
  root.innerHTML=`<div class="tablet-swipe-zone" aria-hidden="true"></div><nav class="tablet-nav-rail" aria-label="Seções; arraste na faixa superior para navegar">${items}</nav><button type="button" class="tablet-nav-trigger" aria-label="Abrir ou fechar menu de navegação" aria-expanded="${tabletNavOpen}">${tabletNavOpen?'×':'☰'}</button>`;
  const zone=root.querySelector(".tablet-swipe-zone"),header=document.querySelector("header");
- if(zone&&header)zone.style.top=`${Math.round(header.getBoundingClientRect().bottom)}px`;
+ if(zone)zone.style.top=`${Math.round(header?header.getBoundingClientRect().bottom:0)}px`;
 }
 function tabletTabs(){
  return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
@@ -1317,18 +1317,18 @@ let tabletTouchStart=null;
 const tabletNavMedia='(min-width:320px) and (max-width:2200px)';
 document.addEventListener('touchstart',e=>{
  if(!matchMedia(tabletNavMedia).matches||e.touches.length!==1)return;
- const t=e.touches[0],header=document.querySelector('header');
- const zoneTop=header?header.getBoundingClientRect().bottom:0;
- const inZone=t.clientY>=zoneTop&&t.clientY<=zoneTop+58;
+ const t=e.touches[0],zone=document.querySelector('#tablet-nav-root .tablet-swipe-zone');
+ const r=zone?zone.getBoundingClientRect():null;
+ const inZone=!!r&&t.clientY>=r.top&&t.clientY<=r.bottom;
  if(!inZone){tabletTouchStart=null;return}
- tabletTouchStart={x:t.clientX,y:t.clientY,target:e.target,inZone:true};
+ tabletTouchStart={x:t.clientX,y:t.clientY,target:e.target};
 },{passive:true,capture:true});
 document.addEventListener('touchend',e=>{
  if(!tabletTouchStart||!matchMedia(tabletNavMedia).matches||!e.changedTouches.length){tabletTouchStart=null;return}
  const start=tabletTouchStart;tabletTouchStart=null;
- if(!start.inZone||!tabletSwipeAllowed(start.target,true)||D.open||view.id||view.osDetailId)return;
+ if(!tabletSwipeAllowed(start.target,true)||D.open||view.osDetailId)return;
  const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
- if(Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.2)return;
+ if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.15)return;
  const tabs=tabletTabs(),at=tabs.findIndex(x=>x[0]===view.tab),next=at+(dx<0?1:-1);
  if(next<0||next>=tabs.length)return;
  tabletNavOpen=false;clearTimeout(tabletNavMotionTimer);X.go(tabs[next][0]);
