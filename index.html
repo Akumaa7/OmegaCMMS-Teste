@@ -645,6 +645,22 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .os-board-empty{padding:24px 12px;text-align:center;color:var(--mu);font-size:12px;border:1px dashed var(--ln);border-radius:9px;background:var(--sf)}
 @media(max-width:520px){.os-status-tabs{gap:8px}.os-status-tab.active{padding:0 5px!important}.os-kanban-slide{padding:9px}}
 @media(prefers-reduced-motion:reduce){.sk-line{animation:none}.os-board-shell,.os-status-tab,.os-status-tab i,.os-status-tab span,.os-status-tab small,.os-kanban-card{transition:none!important}.os-kanban-track{scroll-behavior:auto}}
+
+/* Abas do Kanban: visual neutro; a linha inferior é a única cor de situação. */
+#os-board-shell .os-status-tabs .os-status-tab,
+#os-board-shell .os-status-tabs .os-status-tab:hover,
+#os-board-shell .os-status-tabs .os-status-tab:active,
+#os-board-shell .os-status-tabs .os-status-tab.active,
+#os-board-shell .os-status-tabs .os-status-tab.active:hover{
+  background:var(--bg)!important;
+  background-image:none!important;
+  color:var(--ink)!important;
+  border:0!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+}
+#os-board-shell .os-status-tabs .os-status-tab:focus:not(:focus-visible){outline:none!important}
 </style>
 </head>
 <body>
