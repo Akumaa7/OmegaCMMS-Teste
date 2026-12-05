@@ -738,6 +738,17 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 @media (min-width:700px) and (max-width:2200px){
  #tablet-nav-root .tablet-nav-rail{width:min(300px,calc(100vw - 104px));gap:1px}
 }
+
+/* Barra de navegação ajustada ao conteúdo: ícones realmente agrupados */
+@media (min-width:320px) and (max-width:2200px){
+ #tablet-nav-root .tablet-nav-rail{width:max-content;max-width:calc(100vw - 88px);gap:0}
+ #tablet-nav-root .tablet-nav-item:not([aria-current="page"]){flex:0 0 36px;width:36px;padding:0}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"]{flex:0 0 auto;width:auto;min-width:0;max-width:110px;padding:0 8px;gap:0}
+ #tablet-nav-root .tablet-nav-item[aria-current="page"] .tablet-nav-label{max-width:94px}
+}
+@media (min-width:700px) and (max-width:2200px){
+ #tablet-nav-root .tablet-nav-item:not([aria-current="page"]){flex-basis:38px;width:38px}
+}
 </style>
 </head>
 <body>
