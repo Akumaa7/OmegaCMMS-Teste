@@ -1304,10 +1304,26 @@ function setTabletNavOpen(open){
 }
 function paintTabletNav(tabs){
  const root=$('#tablet-nav-root');if(!root)return;
+ let rail=root.querySelector('.tablet-nav-rail');
+ let trigger=root.querySelector('.tablet-nav-trigger');
+ // Constrói a estrutura apenas uma vez; trocar de módulo não recria o trilho
+ // nem dispara novamente as transições CSS da navegação.
+ if(!rail||!trigger){
+  const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}">${t[1]}</button>`).join('');
+  root.innerHTML=`<div class="tablet-swipe-zone" aria-hidden="true"></div><nav class="tablet-nav-rail" aria-label="Seções; arraste na faixa acima da navegação para navegar">${items}</nav><button type="button" class="tablet-nav-trigger" aria-label="Abrir ou fechar menu de navegação" aria-expanded="false">☰</button>`;
+  rail=root.querySelector('.tablet-nav-rail');
+  trigger=root.querySelector('.tablet-nav-trigger');
+ }
+ tabs.forEach(t=>{
+  const item=rail.querySelector('[data-tablet-go="'+t[0]+'"]');
+  if(item){
+   if(view.tab===t[0])item.setAttribute('aria-current','page');
+   else item.removeAttribute('aria-current');
+  }
+ });
  root.classList.toggle('open',tabletNavOpen);
- const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}">${t[1]}</button>`).join('');
- root.innerHTML=`<div class="tablet-swipe-zone" aria-hidden="true"></div><nav class="tablet-nav-rail" aria-label="Seções; arraste na faixa acima da navegação para navegar">${items}</nav><button type="button" class="tablet-nav-trigger" aria-label="Abrir ou fechar menu de navegação" aria-expanded="${tabletNavOpen}">${tabletNavOpen?'×':'☰'}</button>`;
-
+ trigger.setAttribute('aria-expanded',String(tabletNavOpen));
+ trigger.textContent=tabletNavOpen?'×':'☰';
 }
 function tabletTabs(){
  return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
