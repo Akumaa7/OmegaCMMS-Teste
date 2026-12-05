@@ -106,7 +106,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
  #app{touch-action:pan-y}
  #tablet-nav-root .tablet-swipe-zone{bottom:calc(max(7px,env(safe-area-inset-bottom)) + 34px);height:48px}
  main#main{padding-bottom:62px}
- #tablet-nav-root .tablet-nav-rail{position:fixed;z-index:1198;left:50%;bottom:max(7px,env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100vw - 58px);height:34px;max-height:34px;padding:3px;display:flex;align-items:center;gap:1px;border:1px solid color-mix(in srgb,var(--ln) 78%,transparent);border-radius:12px;background:color-mix(in srgb,var(--sf) 91%,transparent);box-shadow:0 3px 14px #0002;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden;transition:transform .42s cubic-bezier(.22,1,.36,1),bottom .34s cubic-bezier(.22,1,.36,1),width .34s cubic-bezier(.22,1,.36,1),height .34s cubic-bezier(.22,1,.36,1),max-height .34s cubic-bezier(.22,1,.36,1),padding .34s cubic-bezier(.22,1,.36,1),border-radius .34s,background .3s,box-shadow .34s}
+ #tablet-nav-root .tablet-nav-rail{position:fixed;z-index:1198;left:50%;bottom:max(7px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(270px,calc(100vw - 88px));height:34px;max-height:34px;padding:3px;display:flex;align-items:center;gap:0;border:1px solid color-mix(in srgb,var(--ln) 78%,transparent);border-radius:12px;background:color-mix(in srgb,var(--sf) 91%,transparent);box-shadow:0 3px 14px #0002;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden;transition:transform .42s cubic-bezier(.22,1,.36,1),bottom .34s cubic-bezier(.22,1,.36,1),width .34s cubic-bezier(.22,1,.36,1),height .34s cubic-bezier(.22,1,.36,1),max-height .34s cubic-bezier(.22,1,.36,1),padding .34s cubic-bezier(.22,1,.36,1),border-radius .34s,background .3s,box-shadow .34s}
  #tablet-nav-root .tablet-nav-item{position:relative;flex:1;min-width:0;height:28px;padding:0 2px;border:0;border-radius:8px;background:transparent;color:var(--mu);font-size:clamp(9px,2.7vw,10.5px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:flex .38s cubic-bezier(.22,1,.36,1),height .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1),padding .32s,color .2s,background .2s,transform .38s cubic-bezier(.22,1,.36,1),border-radius .3s,opacity .18s}
  #tablet-nav-root .tablet-nav-item[aria-current="page"]{background:color-mix(in srgb,var(--pr) 12%,var(--sf));color:var(--pr)}
  #tablet-nav-root .tablet-nav-item[aria-current="page"]::after{content:"";position:absolute;left:35%;right:35%;bottom:2px;height:2px;border-radius:2px;background:var(--pr);animation:tablet-indicator-in .24s both}
@@ -725,8 +725,8 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 /* Barra horizontal: ícones nas seções inativas e rótulo na seção atual */
 @media (min-width:320px) and (max-width:2200px){
  #tablet-nav-root .tablet-nav-item{display:flex;align-items:center;justify-content:center;gap:0;flex:1;min-width:0}
- #tablet-nav-root .tablet-nav-icon{width:21px;height:21px;flex:0 0 21px;display:grid;place-items:center;opacity:.86;transform:scale(1);transition:opacity .22s ease,transform .34s cubic-bezier(.22,1,.36,1),width .34s,flex-basis .34s}
- #tablet-nav-root .tablet-nav-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+ #tablet-nav-root .tablet-nav-icon{width:18px;height:18px;flex:0 0 18px;display:grid;place-items:center;opacity:.86;transform:scale(1);transition:opacity .22s ease,transform .34s cubic-bezier(.22,1,.36,1),width .34s,flex-basis .34s}
+ #tablet-nav-root .tablet-nav-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
  #tablet-nav-root .tablet-nav-label{display:block;max-width:0;overflow:hidden;opacity:0;white-space:nowrap;transform:translateX(-5px);transition:max-width .38s cubic-bezier(.22,1,.36,1),opacity .22s ease,transform .38s cubic-bezier(.22,1,.36,1)}
  #tablet-nav-root .tablet-nav-item[aria-current="page"]{flex:1.65;gap:6px}
  #tablet-nav-root .tablet-nav-item[aria-current="page"] .tablet-nav-icon{width:0;flex-basis:0;opacity:0;transform:scale(.65)}
@@ -736,7 +736,7 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
  #tablet-nav-root.nav-phase-y .tablet-nav-label{max-width:150px;opacity:1;transform:none}
 }
 @media (min-width:700px) and (max-width:2200px){
- #tablet-nav-root .tablet-nav-rail{width:min(380px,calc(100vw - 104px))}
+ #tablet-nav-root .tablet-nav-rail{width:min(300px,calc(100vw - 104px));gap:1px}
 }
 </style>
 </head>
