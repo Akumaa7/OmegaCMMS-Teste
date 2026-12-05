@@ -803,9 +803,9 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 /* Cartão visual de ocorrência inspirado na referência enviada */
 .problem-card-visual{padding:17px!important;border-radius:16px;background:var(--sf);border:1px solid var(--ln);margin:10px 0 14px;box-shadow:0 3px 14px #00000008}
 .problem-visual-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px 12px}
-.problem-visual-head>b{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
-.problem-visual-head>.cat{margin:0;white-space:nowrap}
-.problem-visual-head>.bd{white-space:nowrap}
+.problem-visual-head>b{display:block;min-width:0;font-size:17px;line-height:1.25;overflow-wrap:anywhere;word-break:normal;white-space:normal}
+.problem-visual-head>.cat{margin:0;white-space:nowrap;background:transparent!important;color:var(--mu)!important;border:0!important;box-shadow:none!important;padding:0!important}
+.problem-visual-head>.bd{grid-column:3;grid-row:1;justify-self:end;align-self:center;white-space:nowrap;max-width:100%}
 .problem-visual-meta{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;margin:12px 0 22px;color:var(--mu);font-size:13px}
 .problem-section-label{color:var(--mu);font-size:13px;margin:15px 0 7px}
 .problem-execution-list{display:grid;gap:5px}
@@ -824,7 +824,7 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .problem-edit-execution{flex:1;justify-content:center;min-height:42px}
 .problem-overflow>summary{width:46px;height:42px;display:grid;place-items:center;padding:0;font-size:17px;letter-spacing:1px}
 .problem-overflow .problem-action-menu-list{bottom:calc(100% + 7px)}
-@media(max-width:560px){.problem-card-visual{padding:14px!important}.problem-visual-head{grid-template-columns:auto minmax(0,1fr);gap:8px}.problem-visual-head>.bd{grid-column:2;justify-self:start}.problem-visual-head>b{font-size:16px}.problem-visual-meta{gap:6px 11px;margin:10px 0 19px;font-size:12px}.problem-attachments .ft{width:76px;height:76px}}
+@media(max-width:560px){.problem-card-visual{padding:14px!important}.problem-visual-head{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.problem-visual-head>.bd{grid-column:3;grid-row:1;justify-self:end;align-self:center}.problem-visual-head>b{font-size:16px}.problem-visual-meta{gap:6px 11px;margin:10px 0 19px;font-size:12px}.problem-attachments .ft{width:76px;height:76px}}
 </style>
 </head>
 <body>
