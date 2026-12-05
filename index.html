@@ -1625,7 +1625,7 @@ function osKanban(){
 }
 function osLista(){
  const all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id));
- return '<div class="bar"><input id="q" type="search" placeholder="Pesquisar por nº da OS, placa, veículo ou problema…" value="'+esc(view.q)+'" aria-label="Buscar ordem de serviço" autocomplete="off"><button class="btn pri" data-a="novaOS">Abrir OS</button></div><div id="lista">'+osKanban()+'</div>';
+ return '<div class="bar"><input id="q" type="search" placeholder="Nº da OS, placa, veículo ou problema…" value="'+esc(view.q)+'" aria-label="Buscar ordem de serviço" autocomplete="off"><button class="btn pri" data-a="novaOS">Abrir OS</button></div><div id="lista">'+osKanban()+'</div>';
 }
 
 async function abrirHistoricoMecanico(id){
