@@ -759,6 +759,19 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
  #tablet-nav-root.nav-phase-y .tablet-nav-item{box-sizing:border-box;flex:0 0 auto;width:auto;min-width:0;max-width:100%;padding-left:12px;padding-right:12px}
  #tablet-nav-root.nav-phase-y .tablet-nav-label{display:block;max-width:none;width:max-content;max-width:calc(100vw - 56px)}
 }
+
+/* OS no detalhe do veículo: resumo compacto, abre a página dedicada */
+.vehicle-os-card{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface, var(--card));color:var(--text);cursor:pointer;min-width:0}
+.vehicle-os-main{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.vehicle-os-main>b{font-size:12px;color:var(--muted);letter-spacing:.03em}
+.vehicle-os-main>span{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vehicle-os-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.vehicle-os-side small{font-size:10px;color:var(--muted);white-space:nowrap}
+.vehicle-os-status{font-size:11px;font-style:normal;font-weight:650;color:var(--muted)}
+.vehicle-os-status.urgent{color:var(--danger,#d9480f)}
+.vehicle-os-status.partial{color:var(--accent,#1c7ed6)}
+.vehicle-os-arrow{font-size:21px;line-height:1;color:var(--muted);margin-left:1px}
+.vehicle-os-card:active{transform:scale(.995)}
 </style>
 </head>
 <body>
@@ -1758,7 +1771,19 @@ function pCard(o,p){
 }
 function resumoProblemas(o){return psOf(o).map((p,i)=>(i+1)+'. '+(cat(p.categoria)?.nome||'Outro')+': '+p.descricao).join(' · ')||o.descricao||''}
 function osItem(o){const a=psOf(o),done=a.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,st=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':'Aberta',pct=a.length?Math.round(done/a.length*100):0;return '<section class="os os-work-card '+(o.status==='resolvida'?'rs':'')+'"><header class="os-work-head"><div><span class="os-eyebrow">'+numeroOS(o)+'</span><b>'+esc(o.solicitante||'Solicitante não informado')+'</b></div><em class="bd b-'+(o.status==='resolvida'?'ok':o.status==='parcialmente_concluida'?'info':'wn')+'">'+st+'</em></header><div class="os-progress-meta"><span>'+a.length+' problema(s)</span><b>'+done+' de '+a.length+' concluído(s)</b></div><div class="os-progress-track"><i style="width:'+pct+'%"></i></div><div class="os-problems-stack">'+a.map(p=>pCard(o,p)).join('')+'</div><button class="btn sm os-add-problem" data-a="addP" data-p="'+o.id+'">＋ Adicionar problema</button></section>'}
-function fluxo(vid){return S.ordens_servico.filter(o=>o.veiculo_id===vid&&o.status!=='resolvida').sort((a,b)=>String(b.data).localeCompare(String(a.data))).map(osItem).join('')||'<p class="mu">Nenhuma OS em aberto para este veículo.</p>'}
+function fluxo(vid){
+ const L=S.ordens_servico.filter(o=>o.veiculo_id===vid&&o.status!=='resolvida').sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+ if(!L.length)return '<p class="mu">Nenhuma OS em aberto para este veículo.</p>';
+ return L.map(o=>{
+  const ps=psOf(o),done=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,total=ps.length;
+  const st=o.status==='parcialmente_concluida'?'Parcial':o.status==='em_andamento'?'Em andamento':o.prioridade==='urgente'?'Urgente':'Aberta';
+  const desc=ps.length?ps.map(p=>p.descricao).filter(Boolean).join(' · '):o.descricao;
+  return '<button type="button" class="vehicle-os-card" data-a="osDetalhe" data-p="'+o.id+'" aria-label="Abrir '+numeroOS(o)+'">'+
+   '<span class="vehicle-os-main"><b>'+numeroOS(o)+'</b><span>'+esc(desc||'Problema não descrito')+'</span></span>'+
+   '<span class="vehicle-os-side"><em class="vehicle-os-status '+(o.prioridade==='urgente'?'urgent':o.status==='parcialmente_concluida'?'partial':'')+'">'+st+'</em><small>'+total+' '+(total===1?'problema':'problemas')+(total?' · '+done+'/'+total+' concluídos':'')+'</small></span>'+
+   '<span class="vehicle-os-arrow" aria-hidden="true">›</span></button>';
+ }).join('');
+}
 /* detalheOS já definido acima: navega para a página dedicada. */
 function formRev(vid,o,problem){const v=S.veiculos.find(x=>x.id===vid),type=problem?.tipo||o?.tipo||'corretiva';modal('<form data-f="rev"><input type="hidden" name="vid" value="'+vid+'"><input type="hidden" name="os" value="'+(o?o.id:'')+'"><input type="hidden" name="problem" value="'+(problem?.id||'')+'"><h3>'+(problem?'Resolver problema':'Nova revisão')+'</h3><p class="mu">'+esc(v.placa)+' · '+esc(v.modelo)+'</p><div class="g2"><label>Tipo<select name="tipo" '+(o?'disabled':'')+'><option value="preventiva" '+(type==='preventiva'?'selected':'')+'>Preventiva</option><option value="corretiva" '+(type==='corretiva'?'selected':'')+'>Corretiva</option><option value="corretiva_preventiva" '+(type==='corretiva_preventiva'?'selected':'')+'>Corretiva + Preventiva</option></select></label><label>Data<input type="date" name="data" value="'+hoje()+'" max="'+hoje()+'" required></label></div><div class="g2"><label>KM<input type="number" name="km" min="0" value="'+(o?.km??info(v).km??'')+'"></label><label>HS<input type="number" name="hs" min="0" step="0.1" value="'+(o?.hs??info(v).hs??'')+'"></label></div><label>O que foi feito<textarea name="desc" rows="3" required></textarea></label>'+catChips(problem?problem.categoria:o?catDe(o):null)+'<div id="rb"></div><div id="cr" hidden><label>Causa raiz<textarea name="causa"></textarea></label></div><label>Peças e materiais<textarea name="pecas"></textarea></label><label>Custo (R$)<input type="number" name="custo" min="0" step="0.01"></label><div class="g2"><label>Próxima revisão (KM)<input type="number" name="pkm" value="'+(info(v).pk??'')+'"></label><label>Próxima revisão (HS)<input type="number" name="phs" value="'+(info(v).ph??'')+'"></label></div><label>Próxima revisão (data)<input type="date" name="pdata" value="'+(info(v).pd||'')+'"></label><label>Mecânico responsável<select name="resp">'+S.mecanicos.map(m=>'<option '+(m.id===S.me?'selected':'')+'>'+esc(m.nome)+'</option>').join('')+'</select></label><div class="sg" id="sg"></div><p class="err" id="ferr"></p><div class="ac">'+FOTOBTN+'<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar execução</button></div></form>');const f=$('#dlg form');if(o){f.dataset.man=1;if(problem?.retorno_resp)f.dataset.rr=problem.retorno_resp}rbox(f)}
 function formEditarOS(o){const v=S.veiculos.find(x=>x.id===o.veiculo_id),podeAdd=o.status==='resolvida'&&(P.admin||(osDentroPrazo(o)&&!osTemReincidencia(o))),key='pedit-'+(++pSeq);if(podeAdd)pStages[key]=[];const extra=podeAdd?'<section class="detail-block" style="margin:14px 0"><h4>Adicionar problema nesta edição</h4>'+pRow(key,psOf(o).length+1)+'</section>':'';modal('<form data-f="osEdit"><input type="hidden" name="id" value="'+o.id+'"><h3>Editar dados gerais da OS</h3><p class="mu">'+esc(v?.placa||'Veículo')+' · Problemas são editados individualmente.</p><div class="g2"><label>KM<input name="km" type="number" min="0" value="'+(o.km??'')+'"></label><label>HS<input name="hs" type="number" min="0" step="0.1" value="'+(o.hs??'')+'"></label></div><div class="g2"><label>Prioridade<select name="prio"><option value="normal" '+(o.prioridade!=='urgente'?'selected':'')+'>Normal</option><option value="urgente" '+(o.prioridade==='urgente'?'selected':'')+'>Urgente</option></select></label><label>Solicitante<input name="sol" required value="'+esc(o.solicitante||'')+'"></label></div>'+extra+(P.admin&&o.status==='resolvida'&&!osDentroPrazo(o)?'':'')+'<p class="err" id="ferr"></p><div class="ac"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar</button></div></form>')}
