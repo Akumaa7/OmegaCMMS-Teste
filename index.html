@@ -55,6 +55,10 @@ nav button[aria-current="page"]{background:var(--pr);color:var(--pt);border-colo
 main{max-width:760px;margin:0 auto;padding:16px}
 /* Navegação por gesto com trilho que se transforma no menu */
 #tablet-nav-root{display:none}
+@media (min-width:320px) and (max-width:2200px){
+ #tablet-nav-root .tablet-swipe-zone{position:fixed;z-index:8;left:0;right:0;height:58px;pointer-events:none;background:transparent}
+ #tablet-nav-root .tablet-swipe-zone::after{content:"";position:absolute;top:7px;left:50%;width:24px;height:3px;transform:translateX(-50%);border-radius:4px;background:var(--mu);opacity:.14}
+}
 @media (min-width:700px) and (max-width:2200px){
  #nav>nav{display:none}
  #tablet-nav-root{display:block}
@@ -1291,16 +1295,21 @@ function paintTabletNav(tabs){
  const root=$('#tablet-nav-root');if(!root)return;
  root.classList.toggle('open',tabletNavOpen);
  const items=tabs.map(t=>`<button type="button" class="tablet-nav-item" role="menuitem" ${view.tab===t[0]?'aria-current="page"':''} data-tablet-go="${t[0]}" aria-label="Ir para ${t[1]}">${t[1]}</button>`).join('');
- root.innerHTML=`<nav class="tablet-nav-rail" aria-label="Seções; arraste para os lados para navegar">${items}</nav><button type="button" class="tablet-nav-trigger" aria-label="Abrir ou fechar menu de navegação" aria-expanded="${tabletNavOpen}">${tabletNavOpen?'×':'☰'}</button>`;
+ root.innerHTML=`<div class="tablet-swipe-zone" aria-hidden="true"></div><nav class="tablet-nav-rail" aria-label="Seções; arraste na faixa superior para navegar">${items}</nav><button type="button" class="tablet-nav-trigger" aria-label="Abrir ou fechar menu de navegação" aria-expanded="${tabletNavOpen}">${tabletNavOpen?'×':'☰'}</button>`;
+ const zone=root.querySelector(".tablet-swipe-zone"),header=document.querySelector("header");
+ if(zone&&header)zone.style.top=`${Math.round(header.getBoundingClientRect().bottom)}px`;
 }
 function tabletTabs(){
  return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
 }
-function tabletSwipeAllowed(target){
- if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],dialog,[role="dialog"],.os-board-shell,#os-board-track,.os-status-tabs,.os-requester-options,.os-vehicle-picker,.lightbox,[data-no-module-swipe]'))return false;
- for(let el=target;el&&el!==document.body;el=el.parentElement){
-  const st=getComputedStyle(el);
-  if((st.overflowX==='auto'||st.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+8)return false;
+function tabletSwipeAllowed(target,dedicatedZone=false){
+ if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],dialog,[role="dialog"],.os-status-tabs,.os-requester-options,.os-vehicle-picker,.lightbox,[data-no-module-swipe]'))return false;
+ if(!dedicatedZone&&target.closest('.os-board-shell,#os-board-track'))return false;
+ if(!dedicatedZone){
+  for(let el=target;el&&el!==document.body;el=el.parentElement){
+   const st=getComputedStyle(el);
+   if((st.overflowX==='auto'||st.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+8)return false;
+  }
  }
  return true;
 }
@@ -1308,13 +1317,16 @@ let tabletTouchStart=null;
 const tabletNavMedia='(min-width:320px) and (max-width:2200px)';
 document.addEventListener('touchstart',e=>{
  if(!matchMedia(tabletNavMedia).matches||e.touches.length!==1)return;
- const t=e.touches[0];
- tabletTouchStart={x:t.clientX,y:t.clientY,target:e.target};
+ const t=e.touches[0],header=document.querySelector('header');
+ const zoneTop=header?header.getBoundingClientRect().bottom:0;
+ const inZone=t.clientY>=zoneTop&&t.clientY<=zoneTop+58;
+ if(!inZone){tabletTouchStart=null;return}
+ tabletTouchStart={x:t.clientX,y:t.clientY,target:e.target,inZone:true};
 },{passive:true,capture:true});
 document.addEventListener('touchend',e=>{
  if(!tabletTouchStart||!matchMedia(tabletNavMedia).matches||!e.changedTouches.length){tabletTouchStart=null;return}
  const start=tabletTouchStart;tabletTouchStart=null;
- if(!tabletSwipeAllowed(start.target)||D.open||view.id||view.osDetailId)return;
+ if(!start.inZone||!tabletSwipeAllowed(start.target,true)||D.open||view.id||view.osDetailId)return;
  const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
  if(Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.2)return;
  const tabs=tabletTabs(),at=tabs.findIndex(x=>x[0]===view.tab),next=at+(dx<0?1:-1);
