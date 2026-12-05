@@ -1303,13 +1303,13 @@ function tabletTabs(){
  return [['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
 }
 function tabletSwipeAllowed(target,dedicatedZone=false){
- if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],dialog,[role="dialog"],.os-status-tabs,.os-requester-options,.os-vehicle-picker,.lightbox,[data-no-module-swipe]'))return false;
- if(!dedicatedZone&&target.closest('.os-board-shell,#os-board-track'))return false;
- if(!dedicatedZone){
-  for(let el=target;el&&el!==document.body;el=el.parentElement){
-   const st=getComputedStyle(el);
-   if((st.overflowX==='auto'||st.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+8)return false;
-  }
+ // A faixa superior é uma zona exclusiva de navegação entre módulos.
+ // Nela, controles e áreas internas não bloqueiam o gesto horizontal.
+ if(dedicatedZone)return true;
+ if(!target||target.closest('input,textarea,select,button,a,[contenteditable="true"],dialog,[role="dialog"],.os-status-tabs,.os-requester-options,.os-vehicle-picker,.lightbox,[data-no-module-swipe],.os-board-shell,#os-board-track'))return false;
+ for(let el=target;el&&el!==document.body;el=el.parentElement){
+  const st=getComputedStyle(el);
+  if((st.overflowX==='auto'||st.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+8)return false;
  }
  return true;
 }
