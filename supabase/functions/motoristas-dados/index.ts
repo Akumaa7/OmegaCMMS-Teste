@@ -5,7 +5,9 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido."},405);
  const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
- let knownPhotoIds:string[]=[];try{const body=await req.json();if(Array.isArray(body?.known_photo_ids))knownPhotoIds=body.known_photo_ids.filter((id:unknown)=>typeof id==="string")}catch{}\n const knownPhotoSet=new Set(knownPhotoIds);\n const auth=req.headers.get("Authorization")||"";
+ let knownPhotoIds:string[]=[];try{const body=await req.json();if(Array.isArray(body?.known_photo_ids))knownPhotoIds=body.known_photo_ids.filter((id:unknown)=>typeof id==="string")}catch{}
+ const knownPhotoSet=new Set(knownPhotoIds);
+ const auth=req.headers.get("Authorization")||"";
  if(!auth.startsWith("Bearer "))return json({error:"Sessão não informada."},401);
  const token=auth.slice(7),client=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:auth}}}),admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:u,error:ue}=await client.auth.getUser(token);
