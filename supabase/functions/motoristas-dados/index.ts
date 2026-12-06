@@ -24,8 +24,8 @@ Deno.serve(async(req)=>{
  if(new Date(cfg.senha_expira_em).getTime()<=Date.now()-5*60*1000)return json({error:"A senha expirou e aguarda renovação automática."},401);
  const [v,o,r,p,c,a,m,cat]=await Promise.all([
   admin.from("veiculos").select("id,placa,chassi,marca,modelo,ano,cor,km,hs,setor,prox_km,prox_hs,prox_data").order("placa"),
-  admin.from("ordens_servico").select("id,veiculo_id,km,hs,descricao,prioridade,solicitante,data,status,aberta_em,resolvida_em,resolvida_em_hora,resolvida_por,categoria,tipo,retorno_de,retorno_resp,retornos").order("data",{ascending:false}),
-  admin.from("revisoes").select("id,veiculo_id,data,registrada_em,tipo,km,hs,descricao,pecas,prox_km,prox_hs,prox_data,os_id,problema_id,mecanico_nome,custo,causa_raiz,retorno_de,retorno_resp").order("data",{ascending:false}),
+  admin.from("ordens_servico").select("id,numero,veiculo_id,km,hs,descricao,prioridade,solicitante,data,status,aberta_em,resolvida_em,resolvida_em_hora,resolvida_por,categoria,tipo,retorno_de,retorno_resp,retornos,criado_por").order("data",{ascending:false}),
+  admin.from("revisoes").select("id,veiculo_id,data,registrada_em,tipo,km,hs,descricao,pecas,prox_km,prox_hs,prox_data,os_id,problema_id,mecanico_nome,custo,causa_raiz,retorno_de,retorno_resp,categoria").order("data",{ascending:false}),
   admin.from("os_problemas").select("id,os_id,categoria,tipo,descricao,status,atribuido_mecanico_id,criado_por,criado_em,atualizado_em,resolvido_em,resolvido_por,justificativa_encerramento,retorno_de,retorno_resp,ordem,peca_aguardada,observacao_peca,pecas_solicitadas,observacao_solicitacao").order("ordem"),
   admin.from("os_problema_comentarios").select("id,problema_id,conteudo,criado_por,autor_nome,criado_em").order("criado_em"),
   admin.from("anexos").select("id,os_id,revisao_id,problema_id,etapa,caminho,legenda,criado_em").order("criado_em"),
