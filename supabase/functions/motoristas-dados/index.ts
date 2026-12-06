@@ -5,7 +5,7 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Método não permitido."},405);
  const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
- const auth=req.headers.get("Authorization")||"";
+ let knownPhotoIds:string[]=[];try{const body=await req.json();if(Array.isArray(body?.known_photo_ids))knownPhotoIds=body.known_photo_ids.filter((id:unknown)=>typeof id==="string")}catch{}\n const knownPhotoSet=new Set(knownPhotoIds);\n const auth=req.headers.get("Authorization")||"";
  if(!auth.startsWith("Bearer "))return json({error:"Sessão não informada."},401);
  const token=auth.slice(7),client=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:auth}}}),admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:u,error:ue}=await client.auth.getUser(token);
@@ -31,5 +31,10 @@ Deno.serve(async(req)=>{
   admin.from("categorias").select("id,nome").order("nome")
  ]);
  if(v.error||o.error||r.error||p.error||c.error||a.error||m.error||cat.error)return json({error:"Não foi possível carregar o histórico completo autorizado."},500);
- return json({veiculos:v.data||[],ordens_servico:o.data||[],revisoes:r.data||[],os_problemas:p.data||[],os_problema_comentarios:c.data||[],anexos:a.data||[],mecanicos:m.data||[],categorias:cat.data||[]});
+ const anexos=await Promise.all((a.data||[]).map(async (item)=>{
+  if(knownPhotoSet.has(item.id))return item;
+  const {data:photo}=await admin.storage.from("os-fotos").createSignedUrl(item.caminho,600);
+  return {...item,signed_url:photo?.signedUrl||null};
+ }));
+ return json({veiculos:v.data||[],ordens_servico:o.data||[],revisoes:r.data||[],os_problemas:p.data||[],os_problema_comentarios:c.data||[],anexos,mecanicos:m.data||[],categorias:cat.data||[]});
 });
