@@ -1028,7 +1028,7 @@ function revisaoTemReincidencia(r){if(!r)return false;const t=r.registrada_em?Da
 function podeEditarRevisao(r){return !!(P.user&&P.role!=='motorista'&&(P.admin||(revisaoDentroPrazo(r)&&!revisaoTemReincidencia(r))))}
 function motivoEdicaoRevisao(r){if(!r.registrada_em||!Number.isFinite(Date.parse(r.registrada_em)))return'Este registro antigo não possui horário de criação confiável.';if(revisaoTemReincidencia(r))return'Esta revisão está envolvida em uma reincidência vinculada. Mecânicos não podem editá-la.';if(!revisaoDentroPrazo(r))return'O prazo de 24 horas após o registro terminou.';return''}
 function revisaoTemDependentes(r){return !!(r&&(r.retorno_de||S.revisoes.some(x=>x.retorno_de===r.id)||S.ordens_servico.some(o=>o.retorno_de===r.id||(o.id===r.os_id&&Array.isArray(o.retornos)&&o.retornos.length>0))))}
-function podeExcluirRevisao(){return P.username==='marcos'}
+function podeExcluirRevisao(){return P.admin===true}
 function osItem(o){
  const ab=o.status==='aberta',fa=fotosDe(a=>a.os_id===o.id&&a.etapa==='abertura'),fr=fotosDe(a=>a.os_id===o.id&&a.etapa==='resposta');
  const acoes=(podeEditarOS(o)||P.admin)?`<div class="ac" style="margin-top:10px">${podeEditarOS(o)?`<button class="btn sm" data-a="editarOS" data-p="${o.id}">Editar</button>`:''}${P.admin?`<button class="btn sm dg" data-a="excluirOS" data-p="${o.id}">Excluir</button>`:''}</div>`:'';
@@ -1226,7 +1226,7 @@ const F={
   const uid=r.data.user.id;
   const a=await sb.from('omega_acessos').select('user_id,mecanico_id,usuario,ativo,pode_gerenciar_usuarios,tipo_perfil').eq('user_id',uid).maybeSingle();
   if(a.error||!a.data||!a.data.ativo){await sb.auth.signOut({scope:'local'});lerr='Esta conta não está autorizada ou foi desativada. Procure o administrador.';app();return}
-  P={user:uid,username:a.data.usuario,mec:a.data.tipo_perfil!=='motorista',admin:!!a.data.pode_gerenciar_usuarios,role:a.data.tipo_perfil||'mecanico'};
+  P={user:uid,username:a.data.usuario,mec:a.data.tipo_perfil!=='motorista',admin:a.data.tipo_perfil==='administrador'&&a.data.usuario==='marcos'&&a.data.pode_gerenciar_usuarios===true,role:a.data.tipo_perfil||'mecanico'};
   lerr='';if(P.role==='motorista'){S=seed();const {data,error}=await sb.functions.invoke('motoristas-dados',{body:{known_photo_ids:[]}});if(error||!data){await sb.auth.signOut({scope:'local'});P={user:null,mec:false,admin:false,username:null,role:null};lerr=data?.error||'Não foi possível carregar os dados de motorista.';app();return}S.veiculos=data.veiculos||[];S.ordens_servico=data.ordens_servico||[];S.revisoes=data.revisoes||[];S.os_problemas=data.os_problemas||[];S.os_problema_comentarios=data.os_problema_comentarios||[];S.anexos=data.anexos||[];S.mecanicos=data.mecanicos||[];S.categorias=data.categorias||cats0();motoristasFotosExpira=Date.now()+540000;online=true;app();return}
   loadUserCache(uid);S.me=a.data.mecanico_id;save();app();await sync();splash()},
  vei:f=>{const id=f.id.value,p=f.placa.value.toUpperCase().replace(/[^A-Z0-9]/g,''),c=f.chassi.value.toUpperCase().trim(),er=m=>$('#ferr').textContent=m;
@@ -1944,15 +1944,8 @@ function renderSolicPieces(pid){
  const items=pieceDrafts[pid]||[];
  host.innerHTML=items.length?items.map((x,i)=>'<div class="sol-piece-row"><div class="sol-piece-name"><b>'+esc(x.nome)+'</b><small>Item '+(i+1)+'</small></div><div class="sol-piece-controls"><button type="button" class="btn sm" data-a="pieceMinus" data-p="'+pid+'" data-i="'+i+'" aria-label="Diminuir quantidade">−</button><b class="sol-piece-qty">'+String(x.quantidade).padStart(2,'0')+'x</b><button type="button" class="btn sm" data-a="piecePlus" data-p="'+pid+'" data-i="'+i+'" aria-label="Aumentar quantidade">+</button><details class="sol-piece-menu"><summary aria-label="Mais opções">⋯</summary><div><button type="button" data-a="pieceEdit" data-p="'+pid+'" data-i="'+i+'">Editar nome</button><button type="button" class="danger-text" data-a="pieceDelete" data-p="'+pid+'" data-i="'+i+'">Excluir</button></div></details></div></div>').join(''):'';
 }
-function podeEditarProblema(p){return !!(p&&P.user&&P.role!=='motorista'&&(P.admin||p.criado_por===S.me||p.criado_por===P.user))}
-function problemaPodeExcluir(p){
- if(!p||!P.user||P.role==='motorista')return false;
- const mec=S.mecanicos.find(m=>m.id===S.me),nome=String(mec?.nome||'').trim().toLocaleLowerCase('pt-BR'),usuario=String(P.username||'').trim().toLocaleLowerCase('pt-BR');
- const marcos=nome.startsWith('marcos')||usuario==='marcos'||usuario.startsWith('marcos.');
- const autor=p.criado_por===S.me||p.criado_por===P.user;
- const criado=Date.parse(p.criado_em||'');
- return marcos||(autor&&Number.isFinite(criado)&&criado<=Date.now()&&Date.now()-criado<=86400000);
-}
+function problemaDentroPrazo(p){const t=Date.parse(p?.criado_em||''),n=Date.now();return Number.isFinite(t)&&t<=n&&n-t<=86400000} function podeEditarProblema(p){return !!(p&&P.user&&P.role!=='motorista'&&(P.admin||(p.criado_por===P.user&&problemaDentroPrazo(p))))}
+function problemaPodeExcluir(p){return !!(p&&P.user&&P.role!=='motorista'&&(P.admin||(p.criado_por===P.user&&problemaDentroPrazo(p))))}
 function formEditarProblema(p){
  if(!p||!podeEditarProblema(p)){toast('Somente quem criou a ocorrência ou um administrador pode editá-la.');return;}
  const key='pedit-'+(++pSeq);pStages[key]=[];
@@ -2097,7 +2090,7 @@ F.proximaOS=f=>{
  put('veiculos',{...v,prox_km:pkm,prox_hs:phs});D.close();renderMain(false);toast('Próxima revisão atualizada.')
 };
 const revOriginal=F.rev;
-F.rev=async f=>{const pid=f.problem?.value||'',p=pid&&S.os_problemas.find(x=>x.id===pid),before=S.revisoes.length;if(pid&&!p)return $('#ferr').textContent='Ocorrência não encontrada.';if(pid){const additions=pieceDrafts['exec-'+pid]||[],previous=Array.isArray(p.pecas_solicitadas)?p.pecas_solicitadas:[],all=[...previous,...additions].filter(x=>String(x.nome||'').trim());f.pecas.value=all.map(x=>String(Math.max(1,Number(x.quantidade)||1))+'x '+String(x.nome).trim()).join(', ')}await revOriginal(f);if(pid){const r=S.revisoes.slice(before).find(x=>x.problema_id===pid);if(r){put('os_problemas',{...p,status:'resolvido',resolvido_em:new Date().toISOString(),resolvido_por:r.mecanico_nome,atribuido_mecanico_id:p.atribuido_mecanico_id||S.me||null});pRecalc(p.os_id);const os=S.ordens_servico.find(x=>x.id===p.os_id);if(os)put('ordens_servico',{...os});renderMain(false);if(os?.status==='resolvida')formProximaRevisaoOS(os)}}};
+F.rev=async f=>{const pid=f.problem?.value||'',p=pid&&S.os_problemas.find(x=>x.id===pid),before=S.revisoes.length;if(pid&&!p)return $('#ferr').textContent='Ocorrência não encontrada.';if(pid){const additions=pieceDrafts['exec-'+pid]||[],previous=Array.isArray(p.pecas_solicitadas)?p.pecas_solicitadas:[],all=[...previous,...additions].filter(x=>String(x.nome||'').trim());f.pecas.value=all.map(x=>String(Math.max(1,Number(x.quantidade)||1))+'x '+String(x.nome).trim()).join(', ')}await revOriginal(f);if(pid){const r=S.revisoes.slice(before).find(x=>x.problema_id===pid);if(r){put('os_problemas',{...p,status:'resolvido',resolvido_em:new Date().toISOString(),resolvido_por:r.mecanico_nome,atribuido_mecanico_id:p.atribuido_mecanico_id||S.me||null});pRecalc(p.os_id);save();const os=S.ordens_servico.find(x=>x.id===p.os_id);renderMain(false);if(os?.status==='resolvida')formProximaRevisaoOS(os)}}};
 
 
 
@@ -2115,7 +2108,7 @@ app();
 (async()=>{if(!sb)return;const {data}=await sb.auth.getSession();const ses=data&&data.session;if(!ses)return;
  const a=await sb.from('omega_acessos').select('user_id,mecanico_id,usuario,ativo,pode_gerenciar_usuarios,tipo_perfil').eq('user_id',ses.user.id).maybeSingle();
  if(a.error||!a.data||!a.data.ativo){await sb.auth.signOut({scope:'local'});return}
- P={user:ses.user.id,username:a.data.usuario,mec:a.data.tipo_perfil!=='motorista',admin:!!a.data.pode_gerenciar_usuarios,role:a.data.tipo_perfil||'mecanico'};if(P.role==='motorista'){S=seed();const {data,error}=await sb.functions.invoke('motoristas-dados',{body:{known_photo_ids:[]}});if(error||!data){await sb.auth.signOut({scope:'local'});P={user:null,mec:false,admin:false,username:null,role:null};return}S.veiculos=data.veiculos||[];S.ordens_servico=data.ordens_servico||[];S.revisoes=data.revisoes||[];S.os_problemas=data.os_problemas||[];S.os_problema_comentarios=data.os_problema_comentarios||[];S.anexos=data.anexos||[];S.mecanicos=data.mecanicos||[];S.categorias=data.categorias||cats0();motoristasFotosExpira=Date.now()+540000;online=true;app();return}loadUserCache(P.user);S.me=a.data.mecanico_id;save();app();await sync();hidratar();
+ P={user:ses.user.id,username:a.data.usuario,mec:a.data.tipo_perfil!=='motorista',admin:a.data.tipo_perfil==='administrador'&&a.data.usuario==='marcos'&&a.data.pode_gerenciar_usuarios===true,role:a.data.tipo_perfil||'mecanico'};if(P.role==='motorista'){S=seed();const {data,error}=await sb.functions.invoke('motoristas-dados',{body:{known_photo_ids:[]}});if(error||!data){await sb.auth.signOut({scope:'local'});P={user:null,mec:false,admin:false,username:null,role:null};return}S.veiculos=data.veiculos||[];S.ordens_servico=data.ordens_servico||[];S.revisoes=data.revisoes||[];S.os_problemas=data.os_problemas||[];S.os_problema_comentarios=data.os_problema_comentarios||[];S.anexos=data.anexos||[];S.mecanicos=data.mecanicos||[];S.categorias=data.categorias||cats0();motoristasFotosExpira=Date.now()+540000;online=true;app();return}loadUserCache(P.user);S.me=a.data.mecanico_id;save();app();await sync();hidratar();
 })();
 splash();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
