@@ -1336,15 +1336,32 @@ function syncServicosEditor(editor){if(!editor)return;const itens=[...editor.que
 function bindListEnter(input,add){
  if(!input||input.dataset.enterBound==='1')return;
  input.dataset.enterBound='1';
+ input.setAttribute('enterkeyhint','done');
+ const addAndKeepFocus=()=>{
+  if(!input.isConnected)return;
+  add(input);
+  requestAnimationFrame(()=>{if(input.isConnected){input.focus({preventScroll:true});try{input.setSelectionRange(input.value.length,input.value.length)}catch(_){}}});
+ };
  const handle=e=>{
   const enter=e.key==='Enter'||e.keyCode===13||e.which===13;
-  if(!enter||(e.isComposing&&e.keyCode!==13))return;
+  if(!enter)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  add(input);
-  if(input.isConnected)requestAnimationFrame(()=>{if(input.isConnected){input.focus();try{input.setSelectionRange(input.value.length,input.value.length)}catch(_){}}});
+  addAndKeepFocus();
  };
  input.addEventListener('keydown',handle,true);
- input.addEventListener('keypress',handle,true);
+ const form=input.form;
+ if(form&&!form.dataset.listEnterSubmitBound){
+  form.dataset.listEnterSubmitBound='1';
+  form.addEventListener('submit',e=>{
+   const active=form.ownerDocument.activeElement;
+   if(!active?.matches?.('[data-service-input],[data-piece-input]'))return;
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   const target=active;
+   const handler=target.matches('[data-service-input]')?addServiceItem:addSolicPieceItem;
+   handler(target);
+   requestAnimationFrame(()=>{if(target.isConnected)target.focus({preventScroll:true})});
+  },true);
+ }
 }
 function renderServicos(editor,itens){const list=editor&&editor.querySelector('[data-service-list]');if(!list)return;list.innerHTML=itens.map((x,i)=>'<span class="service-chip"><span>'+esc(x)+'</span><button type="button" data-a="removeService" data-i="'+i+'" aria-label="Remover atividade">×</button></span>').join('');syncServicosEditor(editor)}
 function servicosHtml(texto){const itens=servicosLista(texto);return itens.length?'<ul class="service-output">'+itens.map(x=>'<li>'+scan(x).h+'</li>').join('')+'</ul>':scan(texto||'Serviço não descrito').h}
