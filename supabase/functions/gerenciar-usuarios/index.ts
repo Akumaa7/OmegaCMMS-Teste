@@ -192,6 +192,7 @@ Deno.serve(async (req: Request) => {
       user_id: created.user.id,
       mecanico_id: mechanicId,
       usuario: username,
+      tipo_perfil: "mecanico",
       pode_gerenciar_usuarios: false,
       ativo: true,
     });
