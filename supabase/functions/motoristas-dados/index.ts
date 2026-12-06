@@ -31,9 +31,5 @@ Deno.serve(async(req)=>{
   admin.from("categorias").select("id,nome").order("nome")
  ]);
  if(v.error||o.error||r.error||p.error||c.error||a.error||m.error||cat.error)return json({error:"Não foi possível carregar o histórico completo autorizado."},500);
- const anexos=await Promise.all((a.data||[]).map(async (item)=>{
-  const {data:photo}=await admin.storage.from("os-fotos").createSignedUrl(item.caminho,600);
-  return {...item,signed_url:photo?.signedUrl||null};
- }));
- return json({veiculos:v.data||[],ordens_servico:o.data||[],revisoes:r.data||[],os_problemas:p.data||[],os_problema_comentarios:c.data||[],anexos,mecanicos:m.data||[],categorias:cat.data||[]});
+ return json({veiculos:v.data||[],ordens_servico:o.data||[],revisoes:r.data||[],os_problemas:p.data||[],os_problema_comentarios:c.data||[],anexos:a.data||[],mecanicos:m.data||[],categorias:cat.data||[]});
 });
