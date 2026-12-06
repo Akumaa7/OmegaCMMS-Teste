@@ -1561,14 +1561,14 @@ async function carregarUsuarios(){if(!P.admin)return;adminUsersError='';const {d
 async function carregarMotoristasStatus(){if(!P.admin)return;const {data,error}=await sb.functions.invoke('motoristas-admin',{body:{action:'status'}});motoristasInfo=error?{error:'Não foi possível consultar a senha.'}:data;}
 async function atualizarMotoristas(){if(P.role!=='motorista'||!sb)return false;const {data,error}=await sb.functions.invoke('motoristas-dados',{body:{}});if(error){const status=error.context?.status;if(status===401||status===403){try{await sb.auth.signOut({scope:'local'})}catch(e){}P={user:null,mec:false,admin:false,username:null,role:null};S=seed();online=false;lerr='A senha dos motoristas foi renovada ou o acesso expirou. Peça a senha atual ao administrador.';app()}return false}S.veiculos=data.veiculos||[];S.ordens_servico=data.ordens_servico||[];S.revisoes=data.revisoes||[];S.os_problemas=data.os_problemas||[];S.os_problema_comentarios=data.os_problema_comentarios||[];S.anexos=data.anexos||[];S.mecanicos=data.mecanicos||[];S.categorias=data.categorias||cats0();online=true;if(!D.open&&!typing())renderMain(false);return true}
 function motoristasRows(){
- const L=[...S.veiculos].filter(v=>!view.q||match(v,view.q)).sort((a,b)=>String(a.placa||'').localeCompare(String(b.placa||'')));
+ const E=evs(),L=[...S.veiculos].filter(v=>!view.q||match(v,view.q)).map(v=>({v,i:info(v)})).sort((a,b)=>String(a.v.placa||'').localeCompare(String(b.v.placa||'')));
  if(!L.length)return `<p class="mu">${S.veiculos.length?`Nenhum veículo encontrado para “${esc(view.q)}”.`:'Nenhum veículo cadastrado.'}</p>`;
- return L.map(v=>`<button class="vehicle-card" data-a="abrir" data-p="${v.id}">
+ return L.map(({v,i})=>{const oa=osAb(v.id);return `<button class="vehicle-card ${i.st}" data-a="abrir" data-p="${v.id}">
   <span class="vehicle-plate">${plate(v.placa)}</span>
   <span class="vehicle-main"><strong>${esc(v.marca)} <b>${esc(v.modelo)}</b></strong><span class="vehicle-sub">${esc(v.ano||'—')} <i>·</i> ${esc(v.cor||'Cor não informada')}</span>
-  <span class="vehicle-meta"><span><small>Setor</small><b>${esc(v.setor||'—')}</b></span><span><small>Leituras</small><b>${esc(leitura(info(v).km,info(v).hs)||'—')}</b></span></span></span>
-  <span class="vehicle-side"><span class="vehicle-open">Ver histórico ›</span></span>
- </button>`).join('');
+  <span class="vehicle-meta"><span><small>Leituras atuais</small><b>${esc(leitura(i.km,i.hs)||'—')}</b></span><span><small>Setor</small><b>${esc(v.setor||'—')}</b></span></span></span>
+  <span class="vehicle-side"><em class="bd b-${ST[i.st][1]}">${ST[i.st][0]}</em><span>${counterBadges(i)}</span><span>${osBadge(oa)}</span><span>${vBadge(v.id,E)}</span><span class="vehicle-open">Ver veículo ›</span></span>
+ </button>`}).join('');
 }
 function motoristaVeiculo(){
  const v=S.veiculos.find(x=>x.id===view.id);if(!v){view.id=null;return motoristasLista()}
@@ -1589,7 +1589,7 @@ function motoristaVeiculo(){
  <div class="hd vehicle-history-heading" style="justify-content:space-between;--i:3"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${i.rs.length} registros</p></div></div>
  <div style="--i:4">${histCtl(i)}<div id="hl">${histList(i,false)}</div></div>`
 }
-function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Placa, modelo, marca ou setor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
+function motoristasLista(){return `<div class="bar"><input id="q" type="search" placeholder="Placa, chassi, marca, modelo ou cor…" value="${esc(view.q)}" aria-label="Buscar veículo" autocomplete="off"></div><p class="mu" style="margin:0 0 12px">${S.veiculos.length} veículos na frota</p><div id="lista">${motoristasRows()}</div>`}
 function motoristasView(){return view.id?motoristaVeiculo():motoristasLista()}
 const accordionOpen=new Set();
 document.addEventListener('toggle',e=>{const d=e.target;if(d instanceof HTMLDetailsElement&&d.dataset.accordionKey){if(d.open)accordionOpen.add(d.dataset.accordionKey);else accordionOpen.delete(d.dataset.accordionKey)}},true);
