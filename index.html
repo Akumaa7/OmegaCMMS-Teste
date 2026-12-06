@@ -63,6 +63,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
 #tablet-nav-root.nav-no-transition .tablet-nav-item::after{transition:none!important;animation:none!important}
 /* Navegação por gesto com trilho que se transforma no menu */
 #tablet-nav-root{display:none}
+ #tablet-nav-root.nav-swipe-unavailable{display:none!important}
 @media (min-width:320px) and (max-width:2200px){
  #tablet-nav-root .tablet-swipe-zone{position:fixed;z-index:8;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 42px);height:56px;pointer-events:none;background:transparent}
 }
@@ -1415,7 +1416,7 @@ function app(anim,em){
  A.innerHTML=`<header><div class="lg">${mark('',32)}Omega Service</div><div id="pill"></div><button class="hb" id="ins" data-a="instalar" ${ip?'':'hidden'}>Instalar</button><button class="hb" data-a="sair">Sair</button></header><div id="nav"></div><main id="main"></main><div id="tablet-nav-root"></div>`;
  paint();paintHead();renderMain(true)}
 function paintHead(){const n=$('#nav');if(!n)return;
- const pill=$('#pill');if(pill){const swipeTab=tabletTabs().some(t=>t[0]===view.tab);pill.hidden=P.role==='motorista'||!swipeTab||!!view.osDetailId;}
+ const tabletRoot=$('#tablet-nav-root');if(tabletRoot)tabletRoot.classList.toggle('nav-swipe-unavailable',!!view.osDetailId);
  if(P.role==='motorista'){n.innerHTML='';return}
  const tabs=[['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
  n.innerHTML=`<nav>${tabs.map(t=>`<button ${view.tab===t[0]?'aria-current="page"':''} data-a="go" data-p="${t[0]}">${t[1]}</button>`).join('')}</nav>`;
