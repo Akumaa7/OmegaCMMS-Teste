@@ -1202,7 +1202,7 @@ const X={
  go:t=>{const f=()=>{if(P.role==='motorista')return toast('Acesso restrito.');if(t==='usuarios'&&!P.admin)return toast('Acesso restrito.');resetTabletNavForNavigation();view.tab=t;view.id=null;renderMain(true);paintHead();scrollTo(0,0);if(t==='usuarios')carregarUsuarios()};t==='eq'?gate(f):f()},
  abrir:id=>{if(id){if(!view.id)history.pushState({omegaVehicle:true},'','#veiculo');view.id=id;view.h=null;view.ex={}}else{view.id=null}renderMain(true);paintHead();scrollTo(0,0)},
  sair:async()=>{signedFotoUrls={};signedFotoExp={};P={user:null,mec:false,admin:false,username:null,role:null};online=false;busy=false;nosess=false;lerr='';view={tab:'vei',id:null,q:''};S=seed();app();try{if(sb)await sb.auth.signOut({scope:'local'})}catch(e){toast('A tela foi encerrada, mas não foi possível confirmar a saída no servidor. Verifique a conexão.')}},
- novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaRev:id=>gate(()=>formRev(id)),novaOS:id=>formOS(id),
+ novoVei:()=>gate(()=>formVei()),editar:id=>gate(()=>formVei(S.veiculos.find(x=>x.id===id))),novaOS:id=>formOS(id),
  resolver:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o)return toast('Ordem de serviço não encontrada.');if(o.status!=='aberta')return toast('Esta OS não está mais em aberto. Atualize a tela para ver o estado atual.');formRev(o.veiculo_id,o)}),
  reabrirOS:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o||o.status!=='resolvida'||!(podeEditarOS(o)||P.admin))return toast('Você não tem permissão para reabrir esta OS.');formReabrirOS(o)}),
  editarOS:id=>gate(()=>{const o=S.ordens_servico.find(x=>x.id===id);if(!o||!podeEditarOS(o))return toast('Você não tem permissão para editar esta OS.');formEditarOS(o)}),
@@ -1833,7 +1833,7 @@ function veiDet(){
   </div></div></div></details>
   <div class="vehicle-actions"><button class="btn sm" data-a="editar" data-p="${v.id}">Editar veículo</button><button class="btn sm dg" data-a="excluir" data-p="${v.id}">Excluir veículo</button></div>
  </section>
- <section class="card vehicle-section" style="--i:2"><div class="hd" style="justify-content:space-between"><div><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${oa.length?oa.length+' OS em aberto':'Nenhuma OS em aberto'}</p></div><button class="btn sm pri" data-a="novaOS" data-p="${v.id}">Abrir OS</button></div>${oa.length?'':'<p class="mu" style="margin:8px 0 0">Nenhuma OS aberta para este veículo.</p>'}${fluxo(v.id)}</section><div class="hd vehicle-history-heading" style="justify-content:space-between;--i:3"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${i.rs.length} registros</p></div><button class="btn pri" data-a="novaRev" data-p="${v.id}">Nova revisão</button></div>
+ <section class="card vehicle-section" style="--i:2"><div class="hd" style="justify-content:space-between"><div><h2>Ordens de serviço</h2><p class="mu vehicle-section-sub">${oa.length?oa.length+' OS em aberto':'Nenhuma OS em aberto'}</p></div><button class="btn sm pri" data-a="novaOS" data-p="${v.id}">Abrir OS</button></div>${fluxo(v.id)}</section><div class="hd vehicle-history-heading" style="justify-content:space-between;--i:3"><div><h2>Histórico de revisões</h2><p class="mu vehicle-section-sub">${i.rs.length} registros</p></div></div>
  <div style="--i:4">${histCtl(i)}<div id="hl">${histList(i,false)}</div></div>
  `
 }
@@ -2002,7 +2002,7 @@ function resumoProblemas(o){return psOf(o).map((p,i)=>(i+1)+'. '+p.descricao+' (
 function osItem(o){const a=psOf(o),done=a.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,st=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':'Aberta',pct=a.length?Math.round(done/a.length*100):0;return '<section class="os os-work-card '+(o.status==='resolvida'?'rs':'')+'"><header class="os-work-head"><div><span class="os-eyebrow">'+numeroOS(o)+'</span><b>'+esc(o.solicitante||'Solicitante não informado')+'</b></div><em class="bd b-'+(o.status==='resolvida'?'ok':o.status==='parcialmente_concluida'?'info':'wn')+'">'+st+'</em></header><div class="os-progress-meta"><span>'+a.length+' ocorrência(s)</span><b>'+done+' de '+a.length+' concluído(s)</b></div><div class="os-progress-track"><i style="width:'+pct+'%"></i></div><div class="os-problems-stack">'+a.map(p=>pCard(o,p)).join('')+'</div><button class="btn sm os-add-problem" data-a="addP" data-p="'+o.id+'">＋ Adicionar ocorrência</button></section>'}
 function fluxo(vid){
  const L=S.ordens_servico.filter(o=>o.veiculo_id===vid&&o.status!=='resolvida').sort((a,b)=>String(b.data).localeCompare(String(a.data)));
- if(!L.length)return '<p class="mu">Nenhuma OS em aberto para este veículo.</p>';
+ if(!L.length)return '';
  return L.map(o=>{
   const ps=psOf(o),done=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,total=ps.length;
   const st=o.status==='parcialmente_concluida'?'Parcial':o.status==='em_andamento'?'Em andamento':o.prioridade==='urgente'?'Urgente':'Aberta';
@@ -2015,6 +2015,7 @@ function fluxo(vid){
 }
 /* detalheOS já definido acima: navega para a página dedicada. */
 function formRev(vid,o,problem){
+ if(!o&&!problem)return toast('Para registrar uma revisão, primeiro abra uma OS.');
  const v=S.veiculos.find(x=>x.id===vid),type=problem?.tipo||o?.tipo||'corretiva',catId=problem?(problem.categoria||'x'):(o?catDe(o):null);
  const linked=!!problem,me=S.mecanicos.find(x=>x.id===S.me),mecNome=me?.nome||nomeMec()||P.username||'';
  const hiddenReadings=linked?'<input type="hidden" name="km" value="'+(o?.km??info(v).km??'')+'"><input type="hidden" name="hs" value="'+(o?.hs??info(v).hs??'')+'">':'<div class="g2"><label>KM<input type="number" name="km" min="0" value="'+(info(v).km??'')+'"></label><label>HS<input type="number" name="hs" min="0" step="0.1" value="'+(info(v).hs??'')+'"></label></div>';
