@@ -1272,12 +1272,13 @@ const F={
   if(busy)return er('Aguarde a sincronização atual terminar.');
   if(S.q.some(q=>(q.t==='revisoes'&&q.row?.id===id)||(q.t==='veiculos'&&q.row?.id===old.veiculo_id)))return er('Há alterações pendentes nesta revisão ou neste veículo. Sincronize antes de editar.');
   const pecas=(pieceDrafts['redit-'+id]||[]).map(x=>String(Math.max(1,Number(x.quantidade)||1))+'x '+String(x.nome||'').trim()).filter(x=>!x.endsWith('x ')).join(', ');
-  const novo={...old,descricao:services.join('\\n'),pecas,custo};
+  const novo={...old,descricao:services.join('\n'),pecas,custo};
   const ss=await sb.auth.getSession(),ses=ss.data&&ss.data.session;if(!ses||ses.user.id!==P.user)return er('Sessão expirada ou sem conexão. Entre novamente para editar com segurança.');
-  let ax=[];if(stage.length){const b=f.querySelector('.btn.pri');b.disabled=true;try{ax=await guardarFotos(old.os_id||null,id,'resposta')}catch(e){b.disabled=false;return er(MSGFOTO)}ax.forEach(a=>{a.problema_id=old.problema_id||null;put('anexos',a)})}
+  let ax=[];if(stage.length){const b=f.querySelector('.btn.pri');b.disabled=true;try{ax=await guardarFotos(old.os_id||null,id,'resposta')}catch(e){b.disabled=false;return er(MSGFOTO)}}
   let saved;try{saved=await sb.from('revisoes').update(novo).eq('id',id).select('*').maybeSingle()}catch(e){return er(e.message||'Falha de conexão ao salvar a revisão.')}
   if(saved.error)return er(saved.error.message||'O servidor recusou a edição.');
   if(!saved.data)return er('O servidor bloqueou a edição. O prazo pode ter terminado ou surgiu uma reincidência. Atualize o histórico.');
+  ax.forEach(a=>{a.problema_id=old.problema_id||null;put('anexos',a)});
   S.revisoes=S.revisoes.map(x=>x.id===id?saved.data:x);
   let vr;try{vr=await sb.from('veiculos').select('*').eq('id',old.veiculo_id).maybeSingle()}catch(e){vr={error:e}}
   if(!vr.error&&vr.data)S.veiculos=S.veiculos.map(x=>x.id===old.veiculo_id?vr.data:x);
