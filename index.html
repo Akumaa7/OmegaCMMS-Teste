@@ -831,8 +831,8 @@ html,body,button,input,textarea,select,summary,a,[role="button"],[data-a]{-webki
 .os-page-accordion.problem-accordion>summary{display:flex;align-items:center;gap:12px}
 .os-page-accordion.problem-accordion .os-page-acc-main{display:flex;flex:1;min-width:0;flex-direction:column;gap:8px}
 .os-page-acc-title{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;min-width:0;width:100%}
-.os-page-acc-title-copy{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;min-width:0}
-.os-page-acc-title-copy>b{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.3}.os-page-acc-title-copy mark.kw{background:transparent!important;color:inherit!important;box-shadow:none!important;padding:0!important}
+.os-page-acc-title-copy{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;min-width:0;max-width:100%;overflow:hidden}
+.os-page-acc-title-copy>b{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.os-page-acc-title-copy mark.kw{background:transparent!important;color:inherit!important;box-shadow:none!important;padding:0!important}
 .os-page-acc-category{flex:0 0 auto;font-size:12px;color:var(--mu);font-weight:600;white-space:nowrap;background:none!important;border:0!important;padding:0!important}
 .os-page-acc-title>.bd{grid-column:2;grid-row:1;justify-self:end;align-self:center;white-space:nowrap}
 .os-page-acc-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 13px;color:var(--mu);font-size:12px;font-weight:400}
