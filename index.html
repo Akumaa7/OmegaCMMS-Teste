@@ -1415,6 +1415,7 @@ function app(anim,em){
  A.innerHTML=`<header><div class="lg">${mark('',32)}Omega Service</div><div id="pill"></div><button class="hb" id="ins" data-a="instalar" ${ip?'':'hidden'}>Instalar</button><button class="hb" data-a="sair">Sair</button></header><div id="nav"></div><main id="main"></main><div id="tablet-nav-root"></div>`;
  paint();paintHead();renderMain(true)}
 function paintHead(){const n=$('#nav');if(!n)return;
+ const pill=$('#pill');if(pill){const swipeTab=tabletTabs().some(t=>t[0]===view.tab);pill.hidden=P.role==='motorista'||!swipeTab||!!view.osDetailId;}
  if(P.role==='motorista'){n.innerHTML='';return}
  const tabs=[['vei','Veículos'],['os','Ordens'],['pn','Painel'],['eq','Equipe'],...(P.admin?[['usuarios','Usuários']]:[])];
  n.innerHTML=`<nav>${tabs.map(t=>`<button ${view.tab===t[0]?'aria-current="page"':''} data-a="go" data-p="${t[0]}">${t[1]}</button>`).join('')}</nav>`;
