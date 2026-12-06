@@ -1410,7 +1410,7 @@ function formEditarRevisao(r){
  servicosEditor(r.descricao,key)+
  '<section class="sol-piece-editor"><div class="sol-piece-heading"><b>Peças utilizadas</b><small>Digite uma peça e pressione Enter para adicionar</small></div><div class="sol-piece-add"><input name="nova_peca" data-piece-input="'+key+'" maxlength="160" placeholder="Ex.: Filtro de óleo" autocomplete="off"><button type="button" class="btn pri" data-a="addSolicPiece" data-p="'+key+'">Adicionar</button></div><div data-piece-list="'+key+'"></div></section>'+
  '<label>Custo (R$)<input name="custo" type="number" min="0" step="0.01" value="'+(r.custo??0)+'"></label>'+
- existing+'<section class="detail-block"><h4>Fotos da execução</h4><p class="mu">Adicione fotos para complementar o registro. As fotos já anexadas serão preservadas.</p><div class="sg" id="sg"></div></section>'+
+ existing+'<section class="detail-block"><h4>Fotos da execução</h4><div class="sg" id="sg"></div></section>'+
  '<p class="err" id="ferr"></p><div class="ac">'+FOTOBTN+'<button type="button" class="btn" data-a="close">Cancelar</button><button class="btn pri">Salvar alterações</button></div></form>');
  const f=$('#dlg form');bindListEnter(f?.querySelector('[data-service-input]'),addServiceItem);bindListEnter(f?.querySelector('[data-piece-input]'),addSolicPieceItem);renderSolicPieces(key);
 }
