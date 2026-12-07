@@ -1875,7 +1875,7 @@ function osBoardSync(){
 }
 function osKanban(){
  const q=norm(view.q),all=S.ordens_servico.filter(o=>S.veiculos.some(v=>v.id===o.veiculo_id));
- const list=all.filter(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return !q||norm([numeroOS(o),o.numero,o.relato_original,...psOf(o).map(p=>p.descricao),o.solicitante,o.status,v?.placa,v?.marca,v?.modelo,v?.setor].join(' ')).includes(q)});
+ const list=all.filter(o=>{const v=S.veiculos.find(x=>x.id===o.veiculo_id);return !q||norm([numeroOS(o),o.numero,o.relato_original,...psOf(o).map(p=>p.descricao),...psOf(o).map(p=>cat(p.categoria)?.nome),...psOf(o).map(p=>pName(p.status)),o.solicitante,o.prioridade,o.tipo,o.status,v?.placa,v?.marca,v?.modelo,v?.setor].join(' ')).includes(q)});
  const counts=OS_BOARD_STATES.map(([status])=>list.filter(o=>o.status===status).length);
  const selected=OS_BOARD_STATES.some(x=>x[0]===view.osStatus)?view.osStatus:'aberta';
  const tabs=OS_BOARD_STATES.map(([status,label,color],i)=>'<button type="button" class="os-status-tab '+(selected===status?'active':'')+'" data-a="osStatus" data-p="'+status+'" data-os-status="'+status+'" aria-label="'+label+' · '+counts[i]+'" aria-pressed="'+(selected===status)+'" style="--tab-color:'+color+'"><span>'+label+'</span><small>'+counts[i]+'</small></button>').join('');
