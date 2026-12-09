@@ -1726,7 +1726,6 @@ async function copiarTextoApp(t){
 }
 async function imprimirOS(){
  const o=S.ordens_servico.find(x=>x.id===view.osDetailId);if(!o)return;
- const w=window.open('','_blank');if(!w){toast('Permita a abertura de janelas para gerar o PDF.');return}
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o);
  const revs=S.revisoes.filter(r=>r.os_id===o.id).sort((a,b)=>String(a.registrada_em||a.data).localeCompare(String(b.registrada_em||b.data)));
  const closed=o.status==='resolvida',status=closed?'CONCLUÍDA':o.status==='parcialmente_concluida'?'PARCIALMENTE CONCLUÍDA':o.status==='em_andamento'?'EM ANDAMENTO':'ABERTA';
@@ -1786,15 +1785,33 @@ async function imprimirOS(){
  meta+(relatoOriginalExclusivo(o)?'<section style="border:1px solid #dce1e6;padding:9px 11px;margin:10px 0 12px;break-inside:avoid"><h2 style="font-size:9pt;margin:0 0 5px">Relato original</h2><p style="margin:0;white-space:pre-wrap">'+eh(relatoOriginalExclusivo(o))+'</p></section>':'')+kpis+table+partsHtml+photoHtml+
  '<section class="signatures"><div class="signature">Responsável pela execução · '+eh(responsible)+'</div><div class="signature">Solicitante · '+eh(requester)+'</div></section>'+
  '<footer class="footer"><span>Emitido em '+issued+' · Omega CMMS</span><span class="page">Página </span></footer>'+
- '<script>window.addEventListener("load",()=>{const imgs=[...document.images];Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>window.print(),400))});<\/script></body></html>';
- w.document.open();w.document.write(html);w.document.close();
+ '</body></html>';
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ const host=document.createElement('div');
+ host.className='pdf-export-root';
+ host.innerHTML=doc.body.innerHTML;
+ host.style.cssText='position:fixed;left:-10000px;top:0;width:186mm;background:#fff;z-index:-1;color:#17202e;font:9pt/1.35 Arial,Helvetica,sans-serif';
+ const pdfStyle=document.createElement('style');
+ pdfStyle.textContent=(doc.querySelector('style')?.textContent||'')+' .pdf-export-root{max-width:186mm;margin:0;padding:0;box-shadow:none;background:#fff;color:#17202e;font:9pt/1.35 Arial,Helvetica,sans-serif}.pdf-export-root .footer{position:static;margin-top:20px}';
+ document.head.appendChild(pdfStyle);
+ document.body.appendChild(host);
+ try{
+  if(!window.html2pdf)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão e tente novamente.'));document.head.appendChild(script)});
+  const imgs=[...host.querySelectorAll('img')];
+  await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve})));
+  const nome='Relatorio_'+numeroOS(o).replace(/[^a-zA-Z0-9_-]+/g,'_')+'.pdf';
+  await window.html2pdf().set({margin:[13,12,17,12],filename:nome,image:{type:'jpeg',quality:.96},html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['.parts-block','.photo','.signatures','.meta','.kpis']}}).from(host).save();
+  toast('PDF baixado.');
+ }catch(e){console.error('Falha ao gerar PDF:',e);toast(e?.message||'Não foi possível gerar o PDF. Tente novamente.')}
+ finally{host.remove();pdfStyle.remove()}
+
 }
 function osDetalhePagina(){
  const o=S.ordens_servico.find(x=>x.id===view.osDetailId);
  if(!o){view.osDetailId=null;return '<p class="mu">Esta ordem de serviço não está disponível no cache atual.</p><button class="btn" data-a="osVoltar">Voltar</button>'}
  const v=S.veiculos.find(x=>x.id===o.veiculo_id),ps=psOf(o),revs=S.revisoes.filter(x=>x.os_id===o.id),osPhotos=fotosDe(a=>a.os_id===o.id&&!a.problema_id&&!a.revisao_id),concl=ps.filter(p=>['resolvido','nao_executado'].includes(p.status)).length,pct=ps.length?Math.round(concl/ps.length*100):0;
  const status=o.status==='resolvida'?'Concluída':o.status==='parcialmente_concluida'?'Parcialmente concluída':o.status==='em_andamento'?'Em andamento':'Aberta',tone=o.status==='resolvida'?'ok':o.status==='parcialmente_concluida'||o.status==='em_andamento'?'status-progress':'er',total=revs.reduce((n,r)=>n+(Number(r.custo)||0),0);
- const actions=P.role==='motorista'?'<div class="os-page-actions no-print"><button class="btn" data-a="copiarOS" data-p="'+o.id+'">Copiar para WhatsApp</button><button class="btn" data-a="imprimirOS">Imprimir / Salvar PDF</button></div>':'<div class="os-page-actions no-print"><button class="btn" data-a="copiarOS" data-p="'+o.id+'">Copiar para WhatsApp</button><button class="btn pri" data-a="solicitarPecas" data-p="'+o.id+'">Copiar solicitação de peças</button><button class="btn" data-a="imprimirOS">Imprimir / Salvar PDF</button>'+(P.admin?'<button class="btn dg" data-a="excluirOS" data-p="'+o.id+'">Excluir OS</button>':'')+'</div>';
+ const actions=P.role==='motorista'?'<div class="os-page-actions no-print"><button class="btn" data-a="copiarOS" data-p="'+o.id+'">Copiar para WhatsApp</button><button class="btn" data-a="imprimirOS">Baixar PDF</button></div>':'<div class="os-page-actions no-print"><button class="btn" data-a="copiarOS" data-p="'+o.id+'">Copiar para WhatsApp</button><button class="btn pri" data-a="solicitarPecas" data-p="'+o.id+'">Copiar solicitação de peças</button><button class="btn" data-a="imprimirOS">Baixar PDF</button>'+(P.admin?'<button class="btn dg" data-a="excluirOS" data-p="'+o.id+'">Excluir OS</button>':'')+'</div>';
  const editData=podeEditarOS(o)?'<div class="os-page-edit-data no-print"><button class="btn sm" data-a="editarOS" data-p="'+o.id+'">Editar OS e relato original</button></div>':'';
  const rows=ps.length?ps.map((p,i)=>{
  const linked=S.revisoes.filter(r=>r.problema_id===p.id).sort((a,b)=>String(a.registrada_em||a.data).localeCompare(String(b.registrada_em||b.data)));
