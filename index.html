@@ -1789,20 +1789,20 @@ async function imprimirOS(){
  const frame=document.createElement('iframe');
  frame.title='Preparando relatório PDF';
  frame.setAttribute('aria-hidden','true');
- frame.style.cssText='position:fixed;left:0;top:0;width:210mm;height:297mm;border:0;z-index:2147483647;background:#fff';
+ frame.style.cssText='position:fixed;left:0;top:0;width:794px;height:1123px;border:0;z-index:-1;background:#fff;pointer-events:none;color-scheme:light';
  document.body.appendChild(frame);
  try{
   if(!window.html2pdf)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão e tente novamente.'));document.head.appendChild(script)});
   const frameDoc=frame.contentDocument;
   const ready=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
-  const isolatedHtml=html.replace('</head>','<style>html,body{margin:0!important;padding:0!important;background:#fff!important}body{max-width:186mm!important;box-shadow:none!important}.footer{position:static!important;margin-top:20px!important}</style></head>');
+  const isolatedHtml=html.replace('</head>','<style>:root{color-scheme:light!important}html,body{width:794px!important;min-width:794px!important;margin:0!important;padding:0!important;background:#fff!important;color:#17202e!important;color-scheme:light!important;forced-color-adjust:none!important}body{max-width:703px!important;min-width:703px!important;box-shadow:none!important;padding:0!important}.footer{position:static!important;margin-top:20px!important}</style></head>');
   frameDoc.open();frameDoc.write(isolatedHtml);frameDoc.close();
   await ready;
   if(frameDoc.fonts?.ready)await frameDoc.fonts.ready;
   const imgs=[...frameDoc.images];
   await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve})));
   const nome='Relatorio_'+numeroOS(o).replace(/[^a-zA-Z0-9_-]+/g,'_')+'.pdf';
-  await window.html2pdf().set({margin:[13,12,17,12],filename:nome,image:{type:'jpeg',quality:.96},html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:frame.contentWindow.innerWidth,windowHeight:frame.contentWindow.innerHeight,scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['.parts-block','.photo','.signatures','.meta','.kpis']}}).from(frameDoc.body).save();
+  await window.html2pdf().set({margin:[13,12,17,12],filename:nome,image:{type:'jpeg',quality:.96},html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:794,windowHeight:1123,scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['.parts-block','.photo','.signatures','.meta','.kpis']}}).from(frameDoc.body).save();
   toast('PDF baixado.');
  }catch(e){console.error('Falha ao gerar PDF:',e);toast(e?.message||'Não foi possível gerar o PDF. Tente novamente.')}
  finally{frame.remove()}
