@@ -977,6 +977,7 @@ async function run(o){
  if(o.op==='fotoDel'){const z=await sb.from('anexos').delete().eq('id',o.id);if(z.error)throw z.error;const check=await sb.from('anexos').select('id').eq('id',o.id).maybeSingle();if(check.error)throw check.error;if(check.data)throw new Error('O servidor não confirmou a remoção da foto.');if(o.path){const rm=await sb.storage.from(BUCKET).remove([o.path]);if(rm.error)throw rm.error}return}
  if(o.t==='anexos'&&o.op==='up'){const b=await idb('readonly',s=>s.get(o.row.id));
   if(b){const r=await sb.storage.from(BUCKET).upload(o.row.caminho,b,{contentType:'image/jpeg',upsert:true});if(r.error)throw r.error}}
+ if(o.op==='revisionNext'){const r=await sb.from('revisoes').update(o.patch).eq('id',o.id);if(r.error)throw r.error;return}
  if(o.t==='os_problemas'&&o.op==='up'){
   const row={...o.row};
   /* Em registros antigos, criado_por pode ser NULL. Upsert exige a política
@@ -995,7 +996,6 @@ async function run(o){
   }
   return;
  }
- if(o.op==='revisionNext'){const r=await sb.from('revisoes').update(o.patch).eq('id',o.id);if(r.error)throw r.error;return}
  const r=o.op==='del'?await sb.from(o.t).delete().eq('id',o.id):(o.t==='revisoes'||o.t==='os_problema_comentarios')?await sb.from(o.t).upsert(o.row,{onConflict:'id',ignoreDuplicates:true}):await sb.from(o.t).upsert(o.row);if(r.error)throw r.error}
 async function sync(manual){
  if(P.role==='motorista')return false;
